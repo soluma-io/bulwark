@@ -68,6 +68,20 @@ const probe = (page, expr) => page.evaluate((e) => {
 const style = (page, sel, props) => page.evaluate(([s, p]) => { const cs = getComputedStyle(document.querySelector(s)); return Object.fromEntries(p.map((k) => [k, cs.getPropertyValue(k)])); }, [sel, props]);
 const mix = (name, pct) => `color-mix(in oklab, var(--color-${name}) ${pct}%, transparent)`;
 const still = (page) => page.waitForTimeout(260); // past the 150 ms colour transition
+const hoverKeeps = async (page) => {
+  // A selected row under the pointer must stay looking selected: the same computed styles as with the pointer away.
+  const props = ['background-color', 'background-image', 'background-size', 'background-position', 'color', 'font-weight', 'border-inline-start-color', 'box-shadow', 'outline-style'];
+  await page.mouse.move(900, 600);
+  await still(page);
+  const away = await style(page, '[data-demo="selected"]', props);
+  await page.hover('[data-demo="selected"]');
+  await still(page);
+  const over = await style(page, '[data-demo="selected"]', props);
+  const hovered = await page.evaluate(() => document.querySelector('[data-demo="selected"]').matches(':hover'));
+  await page.mouse.move(900, 600);
+  await still(page);
+  return { same: hovered && props.every((k) => away[k] === over[k]), hovered, away, over };
+};
 
 for (const combo of COMBOS) {
   const [theme, mode] = combo.split(':');
@@ -96,6 +110,8 @@ for (const combo of COMBOS) {
     const skinHoverWant = c.accent;
     await page.mouse.move(900, 600);
     await still(page);
+    const keptSkin = await hoverKeeps(page);
+    check(`${combo}: under Soluma Sunrise a selected row under the pointer keeps its selected look (no hover on top)`, keptSkin.same, keptSkin);
     check(`${combo}: under Soluma Sunrise hover is the theme's step down (its accent colour)`, skinHover['background-color'] === skinHoverWant, { skinHover, skinHoverWant });
     // The rest of this theme's run looks at the kit without the skin: Bulwark's stock look in Sunrise's colours.
     await page.goto(`${base}?theme=${theme}&mode=${mode}&skin=0`);
@@ -119,6 +135,8 @@ for (const combo of COMBOS) {
   const sel = await style(page, '[data-demo="selected"]', ['color', 'background-color', 'border-inline-start-color', 'font-weight']);
   check(`${combo}: at rest a row is foreground on nothing, with a clear 2 px start edge`, rest.color === c.fg && rest['background-color'] === 'rgba(0, 0, 0, 0)' && rest['border-inline-start-width'] === '2px' && rest['border-inline-start-color'] === 'rgba(0, 0, 0, 0)' && rest['font-weight'] === '400' && rest['padding-inline-start'] === '28px', rest);
   check(`${combo}: the selected row is the accent with its text colour, semibold, the start edge in the primary`, sel['background-color'] === c.accent && sel.color === c.accentFg && sel['font-weight'] === '600' && sel['border-inline-start-color'] === c.primary, { sel, c });
+  const keptStock = await hoverKeeps(page);
+  check(`${combo}: a selected row under the pointer keeps its selected look (no hover on top)`, keptStock.same, keptStock);
   await page.hover('[data-demo="rest"]');
   await still(page);
   const hover = await style(page, '[data-demo="rest"]', ['background-color']);
