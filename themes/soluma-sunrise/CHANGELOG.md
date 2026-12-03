@@ -1,5 +1,56 @@
 # Changelog
 
+## 1.9.0 (2026-12-03)
+
+- The sign-in page is drawn like the rest: a flat ground instead of the grey wash, the form on a card
+  with a hairline and no shadow, notices on one compact line with a 28 px icon.
+- An account that waits for a new sign-in is one compact card: the address, "Sign in again" as the
+  page's main action, and a quiet "Remove" at the end of the line (English; other languages keep
+  Bulwark's wording, which now wraps instead of spilling out of the button). The server's address is
+  left out while the list has one account. The button under the list is then an outline.
+- Where single sign-on is the only way in, the button reads "Sign in" instead of "Sign in with SSO"
+  (English only).
+
+## 1.8.3 (2026-12-01)
+
+- A selected entry in the account switcher (the current account, "All inboxes") keeps its selected look
+  under the pointer and when pressed: it no longer takes the menu's hover tint.
+
+## 1.8.2 (2026-12-01)
+
+- The phone's bottom bar is drawn like the rail: the same dark ground in light and dark, quiet icons, a
+  faint slab under the finger, and the current app on a slab with the Sunrise along its edge.
+- It shows icons only. The names stay for screen readers. The bar is 56 px high with 44 px entries.
+
+## 1.8.1 (2026-12-01)
+
+- The rail and the phone's bottom bar show Bulwark's own Files icon again, untouched.
+- The Files panel title is preceded by that same folder icon in the Sunrise, as in 1.7.0 and like
+  Calendar, Tasks and Contacts. The Soluma Files brand mark of 1.8.0 is gone from both places.
+
+## 1.8.0 (2026-12-01)
+
+- One rule for the current row of every side pane: lit, the Sunrise 3 px wide along its start edge, a
+  hairline around it, the name at weight 500. It now also covers the rows that kept Bulwark's plain
+  tint: Contacts' address books, groups and "No category", and Files' folder tree and Trash. Mail's
+  folders and tags are drawn the same way (a hairline all round, weight 500 instead of 600).
+- The folded folder pane no longer marks the open folder three times (lit row, a tinted square and an
+  ink bar): the lit row with the Sunrise edge is the one mark.
+- The contact list is flat and square like the message list, and the open contact takes the Gold wash
+  with the Sunrise edge. (The rules for floating menus had rounded its rows and greyed the open one.)
+- The hover actions at the end of a message row sit on the row's own ground, also on the open message.
+- The phone's bottom bar marks the current app with the Sunrise.
+- Files shows Soluma Files' mark: in the rail and the phone's bottom bar instead of the folder icon, and
+  before the Files panel title.
+- Tasks' panel shows its mark also when Tasks has no entry of its own in the rail.
+- Settings' group names (Mail, Apps) are eyebrows like every other pane's section names.
+
+## 1.7.0 (2026-12-01)
+
+- The side panels of Calendar, Tasks, Contacts and Files show the app's icon in the Sunrise before their
+  title, the icon each has in the app rail, the way a plugin's panel shows its mark before its name.
+  Mail's and Settings' panel headers have no title, so they have no mark.
+
 ## 1.6.0 (2026-11-24)
 
 - Notices above a message (blocked images, read receipts, invitations, parcel and booking cards) share

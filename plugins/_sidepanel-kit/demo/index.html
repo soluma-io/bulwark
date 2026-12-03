@@ -1,0 +1,178 @@
+<!doctype html>
+<!-- Side panel kit demo (soluma-io/bulwark, plugins/_sidepanel-kit). SPDX-License-Identifier: AGPL-3.0-only
+     A stand-in for a plugin frame: the page gets a theme the way a frame does (the variables of
+     themes.json, replayed as Bulwark's themeSnapshotToCSS writes them, and the dark class on <html>),
+     and draws one panel with the kit. Serve the kit folder and open demo/:
+       python3 -m http.server 19180 --bind 127.0.0.1 --directory plugins/_sidepanel-kit
+     Query: ?theme=builtin-nord&mode=dark&dir=rtl&touch=1&stack=1&skin=0 (stack: list, then detail on a phone; skin=0: without a known theme's skin rules) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Side panel kit</title>
+<link rel="stylesheet" href="../sidepanel.css">
+<style>
+  /* What Bulwark's sandbox document gives every frame (sandbox-document.ts:82). */
+  html, body { height: 100%; }
+  body { margin: 0; padding: 0; }
+  /* The demo's own page around the panel: the content side of a plugin page. */
+  .demo-col { display: flex; flex-direction: column; padding: 0 !important; }
+  .demo-body { flex: 1; min-height: 0; overflow: auto; padding: 1.25rem 1.5rem; }
+  .demo-search { height: 2rem; padding: 0 0.75rem; border: 1px solid var(--color-input, #cbd5e1); border-radius: 0.375rem; background: var(--color-background, #fff); color: inherit; font: inherit; }
+  .demo-main { flex: 1; min-width: 0; overflow: auto; padding: 1.25rem 1.5rem; background: var(--color-background, #fff); color: var(--color-foreground, #0f172a); font-size: 0.875rem; line-height: 1.25rem; }
+  .demo-main h1 { margin: 0 0 0.25rem; font-size: 1rem; line-height: 1.5rem; font-weight: 600; }
+  .demo-main p { margin: 0 0 0.75rem; color: var(--color-muted-foreground, #59687c); max-width: 60ch; }
+  .demo-controls { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: center; margin: 1rem 0; }
+  .demo-controls label { display: inline-flex; gap: 0.375rem; align-items: center; }
+  .demo-controls select { font: inherit; color: inherit; background: var(--color-background, #fff); border: 1px solid var(--color-input, #cbd5e1); border-radius: 0.375rem; padding: 0.25rem 0.5rem; }
+  .demo-readout { font-variant-numeric: tabular-nums; }
+  .demo-avatar { flex: 0 0 auto; width: 2rem; height: 2rem; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; background: var(--color-muted, #f1f5f9); color: var(--color-foreground, #0f172a); font-size: 0.75rem; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="sp-root" id="root">
+  <aside class="sp-panel" aria-label="Demo panel">
+    <div class="sp-head">
+      <span class="sp-head-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9h14"/><path d="M5 15h14"/><path d="M11 4l-4 16"/><path d="M17 4l-4 16"/></svg></span>
+      <span class="sp-head-title">Demo</span>
+      <button type="button" class="sp-head-action" data-sp-menu="demo-menu" aria-label="New" title="New"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg></button>
+      <div class="sp-menu" id="demo-menu" aria-label="New">
+        <button type="button" class="sp-menu-item" data-demo="menu-first">New thing</button>
+        <button type="button" class="sp-menu-item" data-demo="menu-second">New group</button>
+        <div class="sp-menu-separator"></div>
+        <button type="button" class="sp-menu-item" data-demo="menu-third">Import...</button>
+      </div>
+    </div>
+    <div class="sp-scroll">
+      <div class="sp-section" data-sp-section="states">
+        <div class="sp-section-head">
+          <button type="button" class="sp-section-toggle"><span class="sp-section-title">States</span></button>
+          <button type="button" class="sp-section-action" aria-label="Add" title="Add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg></button>
+        </div>
+        <div class="sp-section-body">
+          <button type="button" class="sp-item" data-demo="rest"><span class="sp-item-label">At rest</span></button>
+          <button type="button" class="sp-item" data-demo="selected" aria-current="page"><span class="sp-item-label">Selected</span><span class="sp-meta">12</span></button>
+          <button type="button" class="sp-item" data-demo="unread" data-unread="true"><span class="sp-item-label">Unread</span><span class="sp-count">3</span></button>
+          <button type="button" class="sp-item" data-demo="dot" data-unread="true"><span class="sp-item-label">Unread, as a dot</span><span class="sp-dot"></span></button>
+          <button type="button" class="sp-item" data-demo="mention" data-unread="true"><span class="sp-item-label">Mentioned</span><span class="sp-badge">@</span><span class="sp-count">5</span></button>
+          <button type="button" class="sp-item" data-demo="disabled" disabled><span class="sp-item-label">Not available</span></button>
+          <button type="button" class="sp-item sp-drop" data-demo="drop"><span class="sp-item-label">Something dragged over</span></button>
+        </div>
+      </div>
+      <div class="sp-section" data-sp-section="people">
+        <div class="sp-section-head">
+          <button type="button" class="sp-section-toggle"><span class="sp-section-title">Two lines</span></button>
+        </div>
+        <div class="sp-section-body">
+          <button type="button" class="sp-item" data-demo="two-line">
+            <span class="demo-avatar" aria-hidden="true">MA</span>
+            <span class="sp-item-text">
+              <span class="sp-item-line"><span class="sp-item-label">Maya Demo</span><span class="sp-meta">09:41</span></span>
+              <span class="sp-item-line"><span class="sp-item-sub">The second line of a row</span></span>
+            </span>
+          </button>
+          <button type="button" class="sp-item" data-demo="two-line-unread" data-unread="true">
+            <span class="demo-avatar" aria-hidden="true">LE</span>
+            <span class="sp-item-text">
+              <span class="sp-item-line"><span class="sp-item-label">Leo Demo</span><span class="sp-meta">Mon</span></span>
+              <span class="sp-item-line"><span class="sp-item-sub">Something new came in</span><span class="sp-count">2</span></span>
+            </span>
+          </button>
+        </div>
+      </div>
+      <div class="sp-section" data-sp-section="empty">
+        <div class="sp-section-head">
+          <button type="button" class="sp-section-toggle"><span class="sp-section-title">Nothing yet</span></button>
+        </div>
+        <div class="sp-section-body"><p class="sp-empty">Nothing here yet.</p></div>
+      </div>
+    </div>
+    <div class="sp-notices">
+      <div class="sp-notice" data-demo="notice"><div><b class="sp-notice-title">A nudge</b>Notices sit here, at the foot.</div></div>
+    </div>
+    <div class="sp-foot" data-demo="foot"><span class="sp-foot-name">maya</span><button type="button" class="sp-foot-action" aria-label="Open in the full app" title="Open in the full app" data-demo="open-full"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"/><path d="M11 13l9 -9"/><path d="M15 4h5v5"/></svg></button><button type="button" style="border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;padding:0">Sign out</button></div>
+  </aside>
+  <div class="sp-handle" id="handle"></div>
+  <main class="demo-main demo-col">
+    <div class="sp-bar">
+      <button type="button" class="sp-bar-button" data-sp-drawer-open aria-label="Open the panel" title="Open the panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l16 0"/><path d="M4 12l16 0"/><path d="M4 18l16 0"/></svg></button>
+      <input class="sp-bar-search demo-search" type="search" placeholder="Search" aria-label="Search">
+    </div>
+    <div class="demo-body">
+    <h1>Side panel kit</h1>
+    <p>The panel on the left is drawn with <code>sidepanel.css</code> and wired with <code>sidepanel.js</code>. Drag the seam, or focus it and press the arrow keys; double-click puts the width back. Fold a section; reload: the width and the folded sections are kept.</p>
+    <div class="demo-controls">
+      <label>Theme <select id="theme"></select></label>
+      <label>Mode <select id="mode"><option>light</option><option>dark</option></select></label>
+      <label>Direction <select id="dir"><option>ltr</option><option>rtl</option></select></label>
+      <label>Touch rows <select id="touch"><option value="0">off</option><option value="1">44 px</option></select></label>
+    </div>
+    <p class="demo-readout">Width: <span id="width">256</span> px. Folded: <span id="folded">none</span>.</p>
+    </div>
+  </main>
+</div>
+<script type="module">
+import { mountPanel, attachListDetail } from '../sidepanel.js';
+
+// Bulwark's themeSnapshotToCSS (lib/plugin-sandbox/host-theme.ts:116-134), as the frame runtime replays it.
+function snapshotCss(s) {
+  const decl = Object.entries(s.vars).map(([k, v]) => `  ${k}: ${v};`).join('\n');
+  return [':root {', decl, `  color-scheme: ${s.dark ? 'dark' : 'light'};`, ...(s.vars['--font-size-base'] ? ['  font-size: var(--font-size-base);'] : []), '}',
+    'html, body {', `  font-family: ${s.fontFamily};`, '  color: var(--color-foreground, inherit);', '  background: transparent;', '}'].join('\n');
+}
+const params = new URLSearchParams(location.search);
+const { themes } = await (await fetch('./themes.json')).json();
+const ids = [...new Set(Object.keys(themes).map((k) => k.split(':')[0]))];
+const $ = (id) => document.getElementById(id);
+for (const id of ids) $('theme').append(new Option(id, id));
+$('theme').value = ids.includes(params.get('theme')) ? params.get('theme') : ids[0];
+$('mode').value = params.get('mode') === 'dark' ? 'dark' : 'light';
+$('dir').value = params.get('dir') === 'rtl' ? 'rtl' : 'ltr';
+$('touch').value = params.get('touch') === '1' ? '1' : '0';
+const style = document.head.appendChild(Object.assign(document.createElement('style'), { id: '__plugin_host_theme' }));
+function applyTheme() {
+  const snap = themes[`${$('theme').value}:${$('mode').value}`];
+  const vars = { ...snap.vars, ...($('touch').value === '1' ? { '--touch-row-min-h': '44px' } : {}) };
+  style.textContent = snapshotCss({ ...snap, vars });
+  document.documentElement.classList.toggle('dark', snap.dark);
+  document.documentElement.dir = $('dir').value;
+}
+for (const id of ['theme', 'mode', 'dir', 'touch']) $(id).addEventListener('change', applyTheme);
+applyTheme();
+
+// A stand-in for api.storage (Bulwark keeps it in the webmail's localStorage, per plugin and account).
+const api = { storage: {
+  get: async (key) => { try { return JSON.parse(localStorage.getItem('demo:' + key)); } catch { return null; } },
+  set: async (key, value) => { localStorage.setItem('demo:' + key, JSON.stringify(value)); },
+} };
+// ?stack=1: the panel is the content (list, then detail on a phone) instead of a panel of filters (a flyout).
+const stack = params.get('stack') === '1';
+let nav = null;
+if (stack) {
+  $('root').classList.add('sp-stack');
+  document.querySelector('.demo-main').classList.add('sp-detail');
+  const back = document.querySelector('[data-sp-drawer-open]');
+  back.removeAttribute('data-sp-drawer-open');
+  back.className = 'sp-back sp-bar-button';
+  // On a wide frame the arrow must not show, whatever its other class says: it stands outside the phone's first row here.
+  document.querySelector('.demo-body').prepend(back);
+  back.setAttribute('aria-label', 'Back'); back.title = 'Back'; back.dataset.demo = 'back';
+  nav = attachListDetail($('root'), { scroller: () => document.querySelector('.sp-scroll') });
+  back.addEventListener('click', () => nav.show(false));
+}
+const panel = await mountPanel($('root'), { api, name: 'demo', label: 'Resize demo panel', skin: params.get('skin') !== '0' });
+const readout = () => { $('width').textContent = String(panel.width()); $('folded').textContent = [...panel.folded()].join(', ') || 'none'; };
+new MutationObserver(readout).observe($('root'), { attributes: true, subtree: true, attributeFilter: ['style', 'aria-expanded'] });
+readout();
+for (const item of document.querySelectorAll('.sp-section[data-sp-section="states"] .sp-item, .sp-section[data-sp-section="people"] .sp-item')) {
+  if (item.dataset.demo === 'drop' || item.disabled) continue;
+  item.addEventListener('click', () => {
+    for (const other of document.querySelectorAll('.sp-item[aria-current]')) other.removeAttribute('aria-current');
+    item.setAttribute('aria-current', 'page');
+    nav?.show(true);
+  });
+}
+document.documentElement.dataset.ready = '1';
+</script>
+</body>
+</html>
