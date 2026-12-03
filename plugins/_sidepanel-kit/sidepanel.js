@@ -1,4 +1,4 @@
-// Side panel kit 1.2.0 for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
+// Side panel kit 1.3.0 for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The behaviour that goes with sidepanel.css, with no dependency and no framework:
@@ -10,6 +10,7 @@
 //   attachDrawer(panel)     on a phone, a panel of filters: a flyout, as Bulwark's sidebars are
 //   mountPanel(root, …)     both of the above for a panel written as plain HTML
 //   chevrons()              the two chevron glyphs of a section heading
+//   watchSkin(root)         the one theme skin the kit knows (Soluma Sunrise), recognised and applied
 // A plugin drawn with React uses panelStore and attachResize and keeps its own state; one
 // drawn as plain DOM calls mountPanel.
 //
@@ -25,7 +26,7 @@ export const WIDTH_MAX = 400;
 export const WIDTH_DEFAULT = 256;
 /** One arrow key press (resize-handle.tsx:35). */
 export const KEYBOARD_STEP = 10;
-export const KIT_VERSION = '1.2.0';
+export const KIT_VERSION = '1.3.0';
 
 const WIDTH_KEY = 'width';
 const FOLDED_KEY = 'folded';
@@ -390,6 +391,58 @@ export function attachDrawer(panel, { onChange } = {}) {
   };
 }
 
+/**
+ * The theme skins the kit carries rules for (sidepanel.css, "A theme's skin"), each with the
+ * fingerprint it is recognised by. A frame is not told which theme is on: it gets 47 variables,
+ * a font stack and light or dark (Bulwark 1.22.1, lib/plugin-sandbox/host-theme.ts; the only
+ * place a theme's id reaches a plugin is the onCustomThemeChange hook, in the background frame,
+ * on a change, with ui:observe). So a skin is known by values only it sets: for Soluma Sunrise
+ * its palette, four variables per mode (themes/soluma-sunrise/manifest.json: chart-1, unread,
+ * secondary, card).
+ *
+ * How this can misfire: another theme with exactly these four values is taken for Sunrise (a
+ * copy of it, which then gets its rows too); a Sunrise release that changes one of them is no
+ * longer recognised, and the panel falls back to Bulwark's stock look until the fingerprint
+ * follows (the kit's test fails against the theme's manifest when they drift apart); an admin
+ * brand colour that overrides one of the four does the same.
+ */
+export const SKINS = {
+  'soluma-sunrise': {
+    light: { '--color-chart-1': '#f03d6e', '--color-unread': '#f03d6e', '--color-secondary': '#f6f0e6', '--color-card': '#ffffff' },
+    dark: { '--color-chart-1': '#f03d6e', '--color-unread': '#ff6a45', '--color-secondary': '#1a1b1e', '--color-card': '#2a2b30' },
+  },
+};
+
+/** The skin whose fingerprint these variables carry, or null. `read(name)` gives a variable's value. */
+export function skinOf(read, dark) {
+  for (const [id, modes] of Object.entries(SKINS)) {
+    const want = modes[dark ? 'dark' : 'light'];
+    if (Object.entries(want).every(([name, value]) => String(read(name) ?? '').trim().toLowerCase() === value)) return id;
+  }
+  return null;
+}
+
+/**
+ * Keeps data-sp-skin on `root` in step with the theme the frame was handed: set when the
+ * variables carry a known skin's fingerprint, removed otherwise, and looked at again whenever
+ * Bulwark sends a new theme (it replaces a style element in <head> and toggles the dark class).
+ * Returns a function that stops it.
+ */
+export function watchSkin(root) {
+  const doc = root.ownerDocument;
+  const view = doc.defaultView;
+  const look = () => {
+    const style = view.getComputedStyle(doc.documentElement);
+    const id = skinOf((name) => style.getPropertyValue(name), doc.documentElement.classList.contains('dark'));
+    if (id) root.dataset.spSkin = id; else delete root.dataset.spSkin;
+  };
+  const observer = new view.MutationObserver(look);
+  observer.observe(doc.head, { childList: true, subtree: true, characterData: true });
+  observer.observe(doc.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
+  look();
+  return () => observer.disconnect();
+}
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Tabler's chevron-down and chevron-right (MIT), the glyphs Bulwark's headings use. */
 export const CHEVRON_DOWN = 'M6 9l6 6l6 -6';
@@ -436,10 +489,11 @@ export function setSectionOpen(section, open) {
  *   </div>
  *
  * Options: api (the plugin API, for storage), name (which panel of the plugin), label (the
- * handle's name), min, max, fallback, minContent (px the rest of the row keeps; default 320).
+ * handle's name), min, max, fallback, minContent (px the rest of the row keeps; default 320),
+ * skin (false: never apply a known theme's skin rules).
  * Resolves, once the kept state is applied, with { width(), setWidth(px), folded(), destroy() }.
  */
-export async function mountPanel(root, { api, name = 'main', label, min = WIDTH_MIN, max = WIDTH_MAX, fallback = WIDTH_DEFAULT, minContent = 320 } = {}) {
+export async function mountPanel(root, { api, name = 'main', label, min = WIDTH_MIN, max = WIDTH_MAX, fallback = WIDTH_DEFAULT, minContent = 320, skin = true } = {}) {
   const panel = root.querySelector('.sp-panel');
   const handle = root.querySelector('.sp-handle');
   if (!panel) throw new Error('mountPanel: no .sp-panel inside the root');
@@ -500,6 +554,7 @@ export async function mountPanel(root, { api, name = 'main', label, min = WIDTH_
     }));
     offs.push(() => { drawer?.detach(); drawer = null; });
   }
+  if (skin) offs.push(watchSkin(root));
   return {
     width: () => width,
     setWidth: (px) => { show(clampWidth(px, { min, max, fallback })); return store.saveWidth(width); },

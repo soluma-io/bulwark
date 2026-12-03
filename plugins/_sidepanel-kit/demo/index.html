@@ -4,7 +4,7 @@
      themes.json, replayed as Bulwark's themeSnapshotToCSS writes them, and the dark class on <html>),
      and draws one panel with the kit. Serve the kit folder and open demo/:
        python3 -m http.server 19180 --bind 127.0.0.1 --directory plugins/_sidepanel-kit
-     Query: ?theme=builtin-nord&mode=dark&dir=rtl&touch=1&stack=1 (stack: list, then detail on a phone) -->
+     Query: ?theme=builtin-nord&mode=dark&dir=rtl&touch=1&stack=1&skin=0 (stack: list, then detail on a phone; skin=0: without a known theme's skin rules) -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -158,7 +158,7 @@ if (stack) {
   nav = attachListDetail($('root'), { scroller: () => document.querySelector('.sp-scroll') });
   back.addEventListener('click', () => nav.show(false));
 }
-const panel = await mountPanel($('root'), { api, name: 'demo', label: 'Resize demo panel' });
+const panel = await mountPanel($('root'), { api, name: 'demo', label: 'Resize demo panel', skin: params.get('skin') !== '0' });
 const readout = () => { $('width').textContent = String(panel.width()); $('folded').textContent = [...panel.folded()].join(', ') || 'none'; };
 new MutationObserver(readout).observe($('root'), { attributes: true, subtree: true, attributeFilter: ['style', 'aria-expanded'] });
 readout();

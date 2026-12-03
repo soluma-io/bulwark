@@ -1,11 +1,13 @@
-/* Side panel kit 1.2.0 for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
+/* Side panel kit 1.3.0 for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
    SPDX-License-Identifier: AGPL-3.0-only
 
    A plugin's own side panel, drawn inside its sandboxed frame so that it reads as one of
    Bulwark's: the Mail sidebar's section headings, rows and resize handle, rebuilt from the
    theme variables Bulwark hands every frame (lib/plugin-sandbox/host-theme.ts THEME_TOKENS,
-   Bulwark 1.22.1). No colour of ours is in here. Every var() carries the value of Bulwark's
-   default light theme as its fallback, so the panel also draws where no theme arrived.
+   Bulwark 1.22.1). No colour of ours is in here, with one marked exception at the end: the
+   rules of the one theme skin the kit knows (Soluma Sunrise), applied only under that theme.
+   Every var() carries the value of Bulwark's default light theme as its fallback, so the
+   panel also draws where no theme arrived.
 
    Each rule names the Bulwark source it mirrors (file:line at tag 1.22.1). The Tailwind
    classes there are written out here: Bulwark's utilities do not exist in a plugin frame
@@ -774,6 +776,88 @@
 .sp-notice button:focus-visible {
   outline: 2px solid var(--sp-ring);
   outline-offset: 2px;
+}
+
+/* == A theme's skin, where the kit knows it: Soluma Sunrise ==
+   A theme's component rules (its skin) never reach a frame, so under a theme with a skin a
+   panel drawn from the variables alone shows Bulwark's stock shapes while Bulwark's own
+   sidebars show the skin's. For the one skin the kit knows, it carries the same rules:
+   sidepanel.js (watchSkin) recognises Soluma Sunrise by its palette among the variables a
+   frame gets and sets data-sp-skin on the root; every other theme stays as above.
+
+   These rules repeat themes/soluma-sunrise/skin.css (1.7.0, "Side panes") as it draws the
+   rows of Contacts, the list Cameron set as the reference, with what a frame has: --sol-lit
+   is the card colour, the hover (--sol-secondary) the accent colour, the hairline the border
+   colour; the Sunrise itself and the Mono stack are written out, as the theme writes them
+   (theme.css --sol-rise, manifest fontMono). The kit's test compares them with the theme's
+   files, and Chat's lab run compares a selected row with Contacts' own, value for value. */
+[data-sp-skin="soluma-sunrise"] {
+  --sp-skin-rise: linear-gradient(0deg, #F03D6E 0%, #FF6A45 36%, #FFA640 70%, #FFD873 100%);
+  --sp-skin-step: linear-gradient(90deg, #FF6A45, #FFA640);
+  --sp-skin-mono: "Geist Mono", "Geist Mono Fallback", "GeistMono Nerd Font", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+/* Section names are eyebrows: Mono, 11 px, 500, tracked out, capitals, quiet. */
+[data-sp-skin="soluma-sunrise"] .sp-section-head:not(.sp-sub) .sp-section-title {
+  font-family: var(--sp-skin-mono);
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sp-quiet);
+}
+/* Rows are 32 px as Contacts' (min-h-8). Hover is a step down; the selected row is lit,
+   with the Sunrise along its start edge (a 3 px stripe over the clear 2 px border, so names
+   do not shift), a hairline around it, and the name in medium weight. */
+[data-sp-skin="soluma-sunrise"] .sp-item {
+  min-height: max(2rem, var(--sp-row-min-h));
+  transition-property: background-color, color;
+}
+[data-sp-skin="soluma-sunrise"] .sp-item:hover,
+[data-sp-skin="soluma-sunrise"] .sp-item:focus-visible {
+  background-color: var(--sp-accent);
+}
+[data-sp-skin="soluma-sunrise"] .sp-item[aria-current="page"],
+[data-sp-skin="soluma-sunrise"] .sp-item[aria-current="true"] {
+  background-color: var(--color-card, #ffffff);
+  background-image: var(--sp-skin-rise);
+  background-origin: border-box;
+  background-position: left top;
+  background-repeat: no-repeat;
+  background-size: 3px 100%;
+  border-inline-start-color: transparent;
+  box-shadow: 0 0 0 1px var(--sp-border);
+  color: var(--sp-fg);
+  font-weight: 500;
+}
+[data-sp-skin="soluma-sunrise"] .sp-item[aria-current="page"]:dir(rtl),
+[data-sp-skin="soluma-sunrise"] .sp-item[aria-current="true"]:dir(rtl) {
+  background-position: right top;
+}
+[data-sp-skin="soluma-sunrise"] .sp-item:disabled,
+[data-sp-skin="soluma-sunrise"] .sp-item[aria-disabled="true"] {
+  background-color: transparent;
+}
+/* Counts are numerals in Mono. */
+[data-sp-skin="soluma-sunrise"] :is(.sp-count, .sp-meta) {
+  font-family: var(--sp-skin-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0;
+}
+/* What asks for you by name is a brand mark, not an alarm: the middle step of the Sunrise
+   with a Graphite numeral, in Mono (the theme's unread counters on the navigation). */
+[data-sp-skin="soluma-sunrise"] .sp-badge {
+  background-color: #FFA640;
+  background-image: var(--sp-skin-step);
+  color: #202125;
+  font-family: var(--sp-skin-mono);
+}
+@media (forced-colors: active) {
+  [data-sp-skin="soluma-sunrise"] .sp-item[aria-current="page"],
+  [data-sp-skin="soluma-sunrise"] .sp-item[aria-current="true"] {
+    background-image: none;
+    box-shadow: none;
+  }
 }
 
 /* == Contrast themes and reduced motion ==

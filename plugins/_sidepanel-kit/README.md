@@ -3,7 +3,7 @@
 What a Soluma plugin for [Bulwark Webmail](https://bulwarkmail.org) draws its own side panel with, so that the
 panel reads as one of Bulwark's in any theme: the Mail sidebar's section headings that fold, its row states and
 its resize handle, with Contacts' "+" menu in the header. Plain CSS and one small JavaScript module, no dependency,
-no build step. Version 1.2.0, written
+no build step. Version 1.3.0, written
 against Bulwark 1.22.1. Not made by or affiliated with Bulwark.
 
 A plugin's interface runs in a sandboxed frame. Bulwark's classes and a theme's component rules (its skin) stop at
@@ -79,7 +79,7 @@ and `attachResize(handle, { getWidth, setWidth, onEnd })`; the Chat plugin does 
 | `sp-section-action`, `sp-section-status` | a button beside a heading; a note after its title (what a folded section holds unread) |
 | `sp-item` | a row: a `button` or a link. Selected: `aria-current="page"` (or `"true"`). Not available: `disabled` or `aria-disabled="true"`. Something dragged over it: `sp-drop`. Something unread in it: `data-unread="true"` |
 | `sp-item-icon`, `sp-item-label` | a 16 px icon, the name |
-| `sp-item-text`, `sp-item-line`, `sp-item-sub`, `sp-meta` | a row with two lines: its text block, a line, the quiet second line, a quiet note (a time) |
+| `sp-item-text`, `sp-item-line`, `sp-item-sub`, `sp-meta` | a row with two lines, for records (a booking with its time), not for menus, which are one line: its text block, a line, the quiet second line, a quiet note |
 | `sp-count`, `sp-dot`, `sp-badge` | an unread count (a plain number), the dot, a filled mark (a mention) |
 | `sp-empty` | the "nothing here" line |
 | `sp-handle` | the resize handle, placed right after the panel |
@@ -117,12 +117,24 @@ Below Bulwark's phone width (600 px) a panel is not beside the page. Which patte
   `data-sp-drawer-open`; `mountPanel` does the rest (or `attachDrawer(panel)` yourself, and close it when a row
   is chosen).
 
+## A theme's skin: the adapter
+
+A theme with a skin (component rules) restyles Bulwark's own sidebars with selectors that never reach a frame, so
+a panel drawn from the variables alone shows Bulwark's stock shapes there. For one skin the kit carries the rules
+itself: **Soluma Sunrise**. `watchSkin(root)` (called by `mountPanel`; a React plugin calls it once on its root)
+recognises the theme and sets `data-sp-skin="soluma-sunrise"` on the root, and the last block of `sidepanel.css`
+then draws the theme's own rows: the selected row white with the Sunrise gradient edge, the theme's hover, Mono
+small-caps section names, Mono counts. Under any other theme nothing is set and the look is Bulwark's stock one.
+
+A frame is not told which theme is on, so the theme is recognised by four values of its palette among the
+variables (`SKINS` in `sidepanel.js`). That can misfire: a theme with the same four values is taken for Sunrise; a
+Sunrise release or an admin brand colour that changes one of them turns the adapter off (stock look). The kit's
+test compares the fingerprint, the gradient and the Mono stack with `themes/soluma-sunrise` in this repository.
+
 ## What the kit cannot do
 
-A theme with a skin (component rules, such as Soluma Sunrise's lit selected row and small-caps section names)
-restyles Bulwark's own sidebars with selectors that never reach a frame. Under such a theme a kit panel shows
-Bulwark's own shapes in the theme's colours, not the skin's. Closing that gap needs Bulwark to hand more to
-frames, or to draw a plugin's navigation itself; see `~/soluma-agent/research/plugin-sidepanel-standard.md`.
+Fonts: a frame gets the theme's font names, not its font files. Any other theme with a skin: its component rules
+do not reach a frame, and the kit knows only Sunrise's. See `~/soluma-agent/research/plugin-sidepanel-standard.md`.
 
 ## Demo and test
 

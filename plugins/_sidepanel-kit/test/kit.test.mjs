@@ -35,7 +35,20 @@ const used = [...new Set([...css.matchAll(/var\((--(?!sp-)[a-z0-9-]+)/g)].map((m
 check('css: every theme variable it reads is one Bulwark hands to frames', used.length > 8 && used.every((v) => tokens.has(v)), used.filter((v) => !tokens.has(v)));
 // The menu's shadow is Tailwind's shadow-lg, black at 10%: a shadow, not a colour of the theme.
 // So are the flyout's shadow (shadow-xl) and the dimmed page behind it (black at 50%, Bulwark's bg-black/50).
-const bare = css.replace(/rgb\(0 0 0 \/ 0\.\d+\)/g, '').replace(/var\(--(?!sp-)[a-z0-9-]+,\s*[^()]+\)/g, 'var()');
+// One marked exception: the rules of the theme skin the kit knows (Soluma Sunrise) repeat that theme's own values.
+const skinAt = css.indexOf('[data-sp-skin="soluma-sunrise"] {');
+const skinEnd = css.indexOf('@media (forced-colors: active) {', css.lastIndexOf('[data-sp-skin="soluma-sunrise"] .sp-badge'));
+const skinCss = css.slice(skinAt, skinEnd);
+const themeDir = path.join(kit, '..', '..', 'themes', 'soluma-sunrise');
+const themeCss = fs.readFileSync(path.join(themeDir, 'theme.css'), 'utf8');
+const themeManifest = JSON.parse(fs.readFileSync(path.join(themeDir, 'manifest.json'), 'utf8'));
+const { SKINS } = await import(path.join(kit, 'sidepanel.js'));
+const riseInKit = skinCss.match(/--sp-skin-rise: (linear-gradient\([^;]+\));/)?.[1];
+const riseInTheme = themeCss.match(/--sol-rise: (linear-gradient\(0deg[^;]+\));/)?.[1];
+check('skin: the Sunrise edge and the Mono stack are the theme\'s own (theme.css --sol-rise, manifest fontMono)', !!riseInKit && riseInKit === riseInTheme && skinCss.includes(`--sp-skin-mono: ${themeManifest.typography.fontMono};`), { riseInKit, riseInTheme });
+const fp = (mode) => Object.entries(SKINS['soluma-sunrise'][mode]).map(([k, v]) => [k, v, String(themeManifest.tokens[mode][k.replace('--color-', '')]).toLowerCase()]);
+check('skin: the fingerprint Soluma Sunrise is recognised by is in its manifest, light and dark', [...fp('light'), ...fp('dark')].every(([, want, has]) => want === has), { light: fp('light'), dark: fp('dark') });
+const bare = (css.slice(0, skinAt) + css.slice(skinEnd)).replace(/rgb\(0 0 0 \/ 0\.\d+\)/g, '').replace(/var\(--(?!sp-)[a-z0-9-]+,\s*[^()]+\)/g, 'var()');
 const literals = bare.match(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(|\boklch\(/g) || [];
 check('css: no colour of its own (only fallbacks inside var())', literals.length === 0, literals);
 const js = fs.readFileSync(path.join(kit, 'sidepanel.js'), 'utf8');
@@ -68,6 +81,30 @@ for (const combo of COMBOS) {
   await still(page);
   const T = async (name) => probe(page, `var(--color-${name})`);
   const c = { fg: await T('foreground'), quiet: await T('muted-foreground'), accent: await T('accent'), accentFg: await T('accent-foreground'), primary: await T('primary'), primaryFg: await T('primary-foreground'), secondary: await T('secondary'), border: await T('border'), ring: await T('ring') };
+
+  // The theme's skin: under Soluma Sunrise the kit applies that theme's own rows and titles; under any other, none.
+  const skinOn = await page.evaluate(() => document.querySelector('.sp-root').dataset.spSkin || null);
+  if (theme === 'soluma-sunrise') {
+    const card = await T('card');
+    const lit = await page.evaluate(() => { const cs = getComputedStyle(document.querySelector('[data-demo="selected"]')); const t = getComputedStyle(document.querySelector('.sp-section-title')); return { bg: cs.backgroundColor, image: cs.backgroundImage, size: cs.backgroundSize, pos: cs.backgroundPosition, repeat: cs.backgroundRepeat, edge: cs.borderInlineStartColor, shadow: cs.boxShadow, color: cs.color, weight: cs.fontWeight, title: { size: t.fontSize, weight: t.fontWeight, transform: t.textTransform, spacing: t.letterSpacing, color: t.color, font: t.fontFamily.slice(0, 12) } }; });
+    check(`${combo}: recognised as Soluma Sunrise: the selected row is lit (the card colour) with the Sunrise as a 3 px start edge and a hairline, the name in medium weight; titles are Mono eyebrows`,
+      skinOn === 'soluma-sunrise' && lit.bg === card && /linear-gradient\(0deg, rgb\(240, 61, 110\) 0%/.test(lit.image) && lit.size === '3px 100%' && lit.pos === '0% 0%' && lit.repeat === 'no-repeat' && lit.edge === 'rgba(0, 0, 0, 0)' && lit.shadow.includes('0px 0px 0px 1px') && !lit.shadow.includes('inset') && lit.color === c.fg && lit.weight === '500'
+      && lit.title.size === '11px' && lit.title.weight === '500' && lit.title.transform === 'uppercase' && lit.title.spacing === '0.88px' && lit.title.color === c.quiet && /Geist Mono/.test(lit.title.font), { skinOn, lit, card });
+    await page.hover('[data-demo="rest"]');
+    await still(page);
+    const skinHover = await style(page, '[data-demo="rest"]', ['background-color']);
+    const skinHoverWant = c.accent;
+    await page.mouse.move(900, 600);
+    await still(page);
+    check(`${combo}: under Soluma Sunrise hover is the theme's step down (its accent colour)`, skinHover['background-color'] === skinHoverWant, { skinHover, skinHoverWant });
+    // The rest of this theme's run looks at the kit without the skin: Bulwark's stock look in Sunrise's colours.
+    await page.goto(`${base}?theme=${theme}&mode=${mode}&skin=0`);
+    await page.waitForSelector('html[data-ready="1"]');
+    await page.mouse.move(900, 600);
+    await still(page);
+  } else {
+    check(`${combo}: no skin is applied under a theme the kit does not know`, skinOn === null, { skinOn });
+  }
 
   // The panel and a section heading.
   const panel = await style(page, '.sp-panel', ['background-color', 'border-inline-end-color', 'width']);
