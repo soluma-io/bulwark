@@ -1,4 +1,4 @@
-/* Soluma Sunrise 1.8.2 — skin.css
+/* Soluma Sunrise 1.8.3 — skin.css
    Component rules the tokens cannot express. Colours come from theme.css (--sol-*) and the
    manifest (--color-*, --soluma-*), so nothing here is written twice for dark.
 
@@ -1056,12 +1056,14 @@ body[data-theme-skin="soluma-sunrise"] {
     margin-inline: 4px;
     padding-inline: 8px;
   }
-  :is([role="menu"], [role="listbox"]) :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"]):is(:hover, :focus-visible, [data-highlighted], [aria-selected="true"]):not([aria-disabled="true"], :disabled, [data-contact-id]) {
+  :is([role="menu"], [role="listbox"]) :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"]):is(:hover, :focus-visible, [data-highlighted], [aria-selected="true"]):not([aria-disabled="true"], :disabled, [data-contact-id], [class~="bg-accent/50"]) {
     background-color: var(--sol-hover);
   }
-  :is([role="menu"], [role="listbox"]) :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"]):active:not([aria-disabled="true"], :disabled, [data-contact-id]) {
+  :is([role="menu"], [role="listbox"]) :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"]):active:not([aria-disabled="true"], :disabled, [data-contact-id], [class~="bg-accent/50"]) {
     background-color: var(--sol-active);
   }
+  /* An entry that is the selected one (the account switcher marks it with bg-accent/50) is left out
+     of both rules above: under the pointer it keeps its selected look, it does not hover again. */
   /* A destructive entry keeps its colour and takes the error tint. */
   [role="menu"] [role="menuitem"]:is(.text-destructive, :has(> svg.text-destructive)):is(:hover, :focus-visible) {
     background-color: var(--sol-error-subtle);

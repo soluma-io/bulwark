@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.3 (2026-12-01)
+
+- A selected entry in the account switcher (the current account, "All inboxes") keeps its selected look
+  under the pointer and when pressed: it no longer takes the menu's hover tint.
+
 ## 1.8.2 (2026-12-01)
 
 - The phone's bottom bar is drawn like the rail: the same dark ground in light and dark, quiet icons, a
