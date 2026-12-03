@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.1 (2026-12-01)
+
+- The rail and the phone's bottom bar show Bulwark's own Files icon again, untouched.
+- The Files panel title is preceded by that same folder icon in the Sunrise, as in 1.7.0 and like
+  Calendar, Tasks and Contacts. The Soluma Files brand mark of 1.8.0 is gone from both places.
+
 ## 1.8.0 (2026-12-01)
 
 - One rule for the current row of every side pane: lit, the Sunrise 3 px wide along its start edge, a
