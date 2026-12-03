@@ -48,6 +48,24 @@ const riseInTheme = themeCss.match(/--sol-rise: (linear-gradient\(0deg[^;]+\));/
 check('skin: the Sunrise edge and the Mono stack are the theme\'s own (theme.css --sol-rise, manifest fontMono)', !!riseInKit && riseInKit === riseInTheme && skinCss.includes(`--sp-skin-mono: ${themeManifest.typography.fontMono};`), { riseInKit, riseInTheme });
 const fp = (mode) => Object.entries(SKINS['soluma-sunrise'][mode]).map(([k, v]) => [k, v, String(themeManifest.tokens[mode][k.replace('--color-', '')]).toLowerCase()]);
 check('skin: the fingerprint Soluma Sunrise is recognised by is in its manifest, light and dark', [...fp('light'), ...fp('dark')].every(([, want, has]) => want === has), { light: fp('light'), dark: fp('dark') });
+// The Alert under the skin: the Soluma design kit's own values (soluma-io/design-kit, tokens *-subtle, *-border-subtle, *-text,
+// surface-sunken, border-subtle, text-secondary; read 2026-12-03), light then dark. The theme carries the tones' fills and borders too.
+const DESIGN_KIT_ALERT = {
+  light: { neutral: ['#F6F0E6', '#EDE4D6', '#625E58'], info: ['#EEF3FB', '#CBD9F3', '#375998'], success: ['#E9F8EC', '#BFE4C8', '#126635'], warning: ['#FFF2D2', '#F7D494', '#7F4E07'], error: ['#FFEEEC', '#FCCCC6', '#B7191C'] },
+  dark: { neutral: ['#131416', '#34363C', '#A8A39A'], info: ['#212E45', '#364D76', '#94B8F8'], success: ['#1B3422', '#2A5938', '#79CD91'], warning: ['#382C11', '#604914', '#FFD873'], error: ['#422522', '#713C38', '#FE8B83'] },
+};
+{
+  const sol = (name, nth) => [...themeCss.matchAll(new RegExp(`--sol-${name}: (#[0-9A-Fa-f]{6});`, 'g'))][nth]?.[1];
+  const off = [];
+  ['light', 'dark'].forEach((mode, nth) => {
+    for (const tone of ['info', 'success', 'warning', 'error']) {
+      const [bg, bd, text] = DESIGN_KIT_ALERT[mode][tone];
+      if (sol(`${tone}-subtle`, nth) !== bg || sol(`${tone}-border-subtle`, nth) !== bd) off.push(`${mode} ${tone}`);
+      if (tone === 'error' && sol('error-text', nth) !== text) off.push(`${mode} error text`);
+    }
+  });
+  check('skin: the Alert\'s fills and borders (and the error red) are the ones the theme itself carries as --sol-*', off.length === 0, off);
+}
 const bare = (css.slice(0, skinAt) + css.slice(skinEnd)).replace(/rgb\(0 0 0 \/ 0\.\d+\)/g, '').replace(/var\(--(?!sp-)[a-z0-9-]+,\s*[^()]+\)/g, 'var()');
 const literals = bare.match(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(|\boklch\(/g) || [];
 check('css: no colour of its own (only fallbacks inside var())', literals.length === 0, literals);
@@ -113,6 +131,15 @@ for (const combo of COMBOS) {
     const keptSkin = await hoverKeeps(page);
     check(`${combo}: under Soluma Sunrise a selected row under the pointer keeps its selected look (no hover on top)`, keptSkin.same, keptSkin);
     check(`${combo}: under Soluma Sunrise hover is the theme's step down (its accent colour)`, skinHover['background-color'] === skinHoverWant, { skinHover, skinHoverWant });
+    // The Alert under the skin: each tone's fill, border and icon are the design kit's own.
+    const hex = (v) => probe(page, v);
+    const skinAlerts = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-demo-alert]')].map((el) => { const cs = getComputedStyle(el); return [el.dataset.demoAlert, [cs.backgroundColor, cs.borderTopColor, getComputedStyle(el.querySelector('.sp-alert-icon')).color]]; })));
+    const wantAlerts = {};
+    for (const [tone, vals] of Object.entries(DESIGN_KIT_ALERT[mode])) wantAlerts[tone] = await Promise.all(vals.map(hex));
+    check(`${combo}: under Soluma Sunrise the Alert's five tones are the design kit's fills, borders and icon colours`, JSON.stringify(skinAlerts) === JSON.stringify(wantAlerts), { skinAlerts, wantAlerts });
+    const skinOutline = await page.evaluate(() => getComputedStyle(document.querySelector('[data-demo-alert="error"] .sp-btn--outline')).borderTopColor);
+    check(`${combo}: and its outline button has the design kit's control border`, skinOutline === await hex(mode === 'dark' ? '#79746D' : '#96928A'), { skinOutline });
+    await page.screenshot({ path: path.join(out, `alerts-${theme}-skin-${mode}.png`) });
     // The rest of this theme's run looks at the kit without the skin: Bulwark's stock look in Sunrise's colours.
     await page.goto(`${base}?theme=${theme}&mode=${mode}&skin=0`);
     await page.waitForSelector('html[data-ready="1"]');
@@ -206,7 +233,58 @@ for (const combo of COMBOS) {
   check(`${combo}: the header is 56 px with the mark, the title and one button, "+", which takes the accent on hover`, head.height === '56px' && head.border === c.border && head.buttons === 1 && head.mark === '20px' && head.action === '32px' && head.title === '600' && head.menuHidden && addHover['background-color'] === c.accent && addHover.color === c.accentFg, { head, addHover });
   check(`${combo}: "+" opens a menu under it in the theme's colours; the arrows walk it and wrap, Escape, a press outside and a choice close it`, !menu.hidden && menu.role === 'menu' && menu.expanded === 'true' && menu.bg === bgWant && menu.border === c.border && menu.position === 'fixed' && menu.width >= 200 && menu.below === 4 && menu.endAligned && menu.focus === 'menu-first' && menu.focusBg === mutedWant && menu.sep === c.border && menu.roles === 'menuitem,menuitem,menuitem' && third === 'menu-third' && wrapped === 'menu-first' && closed.hidden && closed.focus && outside && chosen, { menu, third, wrapped, closed, outside, chosen, bgWant, mutedWant });
   const foot = await page.evaluate(() => { const n = document.querySelector('[data-demo="notice"]').getBoundingClientRect(); const cs = getComputedStyle(document.querySelector('[data-demo="notice"]')); return { belowList: n.top >= document.querySelector('.sp-scroll').getBoundingClientRect().bottom - 1, aboveFoot: n.bottom <= document.querySelector('[data-demo="foot"]').getBoundingClientRect().top + 1, bg: cs.backgroundColor, border: cs.borderTopColor, footColor: getComputedStyle(document.querySelector('[data-demo="foot"]')).color }; });
-  check(`${combo}: a notice sits at the foot of the panel, above the footer, as a bordered card`, foot.belowList && foot.aboveFoot && foot.bg === bgWant && foot.border === c.border && foot.footColor === c.quiet, foot);
+  check(`${combo}: a notice sits at the foot of the panel, above the footer: a compact neutral Alert (the side surface, the border colour, 10 px corners)`, foot.belowList && foot.aboveFoot && foot.bg === c.secondary && foot.border === c.border && foot.footColor === c.quiet, foot);
+
+  // The Alert: the design kit's anatomy and sizes, the tones from the theme's own tone colours.
+  const A = await page.evaluate(() => {
+    const px = (el, props) => { const cs = getComputedStyle(el); return Object.fromEntries(props.map((k) => [k, cs.getPropertyValue(k)])); };
+    const one = (el) => ({ ...px(el, ['background-color', 'border-top-color', 'border-top-width', 'border-top-left-radius', 'padding-top', 'padding-left', 'font-size', 'line-height', 'display', 'column-gap']), role: el.getAttribute('role'), kids: [...el.children].map((k) => k.className.baseVal ?? k.className).join('|'),
+      icon: px(el.querySelector('.sp-alert-icon'), ['color', 'width', 'height', 'margin-top']), paths: el.querySelectorAll('.sp-alert-icon path').length,
+      title: px(el.querySelector('.sp-alert-title'), ['font-weight', 'color', 'margin-top']), body: el.querySelector('.sp-alert-body') ? px(el.querySelector('.sp-alert-body'), ['color', 'margin-top']) : null });
+    const err = document.querySelector('[data-demo-alert="error"]');
+    const [outline, ghost] = err.querySelectorAll('.sp-alert-actions .sp-btn');
+    const x = err.querySelector(':scope > .sp-btn');
+    const rect = (el) => { const r = el.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; };
+    return { tones: Object.fromEntries([...document.querySelectorAll('[data-demo-alert]')].map((el) => [el.dataset.demoAlert, one(el)])),
+      compact: one(document.querySelector('[data-demo-compact="info"]')),
+      actions: px(err.querySelector('.sp-alert-actions'), ['display', 'gap', 'margin-top']), actionsUnderBody: err.querySelector('.sp-alert-actions').getBoundingClientRect().top >= err.querySelector('.sp-alert-body').getBoundingClientRect().bottom,
+      outline: { ...px(outline, ['background-color', 'border-top-color', 'color', 'font-size', 'font-weight', 'border-top-left-radius', 'padding-left']), ...rect(outline) }, ghost: { ...px(ghost, ['background-color', 'border-top-color', 'color']), ...rect(ghost) },
+      x: { ...px(x, ['background-color', 'border-top-color']), ...rect(x), label: x.getAttribute('aria-label'), atEnd: Math.round(err.getBoundingClientRect().right - x.getBoundingClientRect().right), glyph: x.querySelectorAll('svg path').length } };
+  });
+  const clear = 'rgba(0, 0, 0, 0)';
+  const toneVar = { info: 'info', success: 'success', warning: 'warning', error: 'destructive' };
+  const toneOk = [];
+  for (const [tone, name] of Object.entries(toneVar)) {
+    const want = [await probe(page, `color-mix(in srgb, var(--color-${name}) 10%, var(--color-background))`), await probe(page, `color-mix(in srgb, var(--color-${name}) 30%, var(--color-background))`), await T(name)];
+    const has = [A.tones[tone]['background-color'], A.tones[tone]['border-top-color'], A.tones[tone].icon.color];
+    if (JSON.stringify(want) !== JSON.stringify(has)) toneOk.push({ tone, want, has });
+  }
+  check(`${combo}: an alert's tone is the theme's own (info, success, warning, destructive): a tenth of it on the page as the fill, three tenths as the border, the icon in the tone; neutral is the side surface with the border colour and a quiet icon`,
+    toneOk.length === 0 && A.tones.neutral['background-color'] === c.secondary && A.tones.neutral['border-top-color'] === c.border && A.tones.neutral.icon.color === c.quiet, { toneOk, neutral: A.tones.neutral });
+  const n = A.tones.error;
+  check(`${combo}: the Alert is the design kit's: a grid (icon, words, dismiss) with a 12 px gap, 14 by 16 px padding, a 1 px border, 12 px corners, 14 on 21 px text; an 18 px icon; a semibold title, the body quiet 2 px under it`,
+    n.display === 'grid' && n['column-gap'] === '12px' && n['padding-top'] === '14px' && n['padding-left'] === '16px' && n['border-top-width'] === '1px' && n['border-top-left-radius'] === '12px' && n['font-size'] === '14px' && n['line-height'] === '21px'
+    && n.icon.width === '18px' && n.icon.height === '18px' && n.icon['margin-top'] === '1.5px' && n.title['font-weight'] === '600' && n.title.color === c.fg && n.body.color === c.quiet && n.body['margin-top'] === '2px' && /^sp-alert-icon\|sp-alert-content\|sp-btn /.test(n.kids), n);
+  check(`${combo}: icons and roles by tone: info-circle for neutral and info, circle-check, alert-triangle, alert-circle; warnings and errors are role="alert", the rest role="status"`,
+    Object.entries(A.tones).map(([k, v]) => `${k}:${v.paths}:${v.role}`).join(' ') === 'neutral:3:status info:3:status success:2:status warning:3:alert error:3:alert', Object.entries(A.tones).map(([k, v]) => `${k}:${v.paths}:${v.role}`));
+  check(`${combo}: actions sit under the body, 12 px down and 8 px apart: an outline small button (32 px high, 8 px corners, 13 px medium, the input border), then a ghost one (no border)`,
+    A.actionsUnderBody && A.actions.display === 'flex' && A.actions.gap === '8px' && A.actions['margin-top'] === '12px' && A.outline.h === 32 && A.outline['border-top-left-radius'] === '8px' && A.outline['font-size'] === '13px' && A.outline['font-weight'] === '500' && A.outline['padding-left'] === '12px'
+    && A.outline['border-top-color'] === await T('input') && A.outline['background-color'] === clear && A.outline.color === c.fg && A.ghost.h === 32 && A.ghost['border-top-color'] === clear && A.ghost['background-color'] === clear, { actions: A.actions, outline: A.outline, ghost: A.ghost });
+  check(`${combo}: the compact form is one line: 9 by 12 px padding, 10 px corners, a 16 px icon, the title in medium weight`, A.compact['padding-top'] === '9px' && A.compact['padding-left'] === '12px' && A.compact['border-top-left-radius'] === '10px' && A.compact.icon.width === '16px' && A.compact.title['font-weight'] === '500', A.compact);
+  await page.hover('[data-demo-alert="error"] .sp-btn--outline');
+  await still(page);
+  const hovered = await style(page, '[data-demo-alert="error"] .sp-btn--outline', ['background-color', 'border-top-color']);
+  await page.focus('[data-demo-alert="error"] .sp-btn--ghost');
+  await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab');
+  const ringed = await page.evaluate(() => { const cs = getComputedStyle(document.activeElement); return { ghost: document.activeElement.classList.contains('sp-btn--ghost'), width: cs.outlineWidth, offset: cs.outlineOffset, color: cs.outlineColor }; });
+  check(`${combo}: a button's hover is a wash of the text colour (5%) with the quiet colour as its border; keyboard focus is a 2 px ring, 2 px out`, hovered['background-color'] === await probe(page, 'color-mix(in srgb, var(--color-foreground) 5%, transparent)') && hovered['border-top-color'] === c.quiet && ringed.ghost && ringed.width === '2px' && ringed.offset === '2px' && ringed.color === c.ring, { hovered, ringed });
+  await page.mouse.move(900, 600);
+  await page.evaluate(() => document.activeElement.blur());
+  await still(page);
+  await page.locator('#alerts').screenshot({ path: path.join(out, `alerts-${theme}-${mode}.png`) });
+  await page.click('[data-demo-alert="error"] > .sp-btn');
+  const gone = await page.evaluate(() => ({ error: !!document.querySelector('[data-demo-alert="error"]'), rest: document.querySelectorAll('[data-demo-alert]').length }));
+  check(`${combo}: dismiss is a ghost icon button (32 px, "x", named Dismiss) at the end of the alert, 8 px into its padding; pressing it takes that alert away and no other`, A.x.w === 32 && A.x.h === 32 && A.x.label === 'Dismiss' && A.x.glyph === 2 && A.x['border-top-color'] === clear && A.x.atEnd === 9 && !gone.error && gone.rest === 4, { x: A.x, gone });
   const full = await page.evaluate(() => { const b = document.querySelector('[data-demo="open-full"]'); const f = [...b.parentElement.children]; const cs = getComputedStyle(b); return { place: f.indexOf(b), of: f.length, inHead: !!document.querySelector('.sp-head [data-demo="open-full"]'), label: b.getAttribute('aria-label'), title: b.title, width: cs.width, color: cs.color }; });
   check(`${combo}: "open in the full app" is a named 24 px button in the footer, between the name and Sign out, not in the header`, full.place === 1 && full.of === 3 && !full.inHead && full.label === 'Open in the full app' && full.title === full.label && full.width === '24px' && full.color === c.quiet, full);
   await page.mouse.move(900, 600);

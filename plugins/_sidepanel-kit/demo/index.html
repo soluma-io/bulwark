@@ -20,11 +20,13 @@
   .demo-body { flex: 1; min-height: 0; overflow: auto; padding: 1.25rem 1.5rem; }
   .demo-search { height: 2rem; padding: 0 0.75rem; border: 1px solid var(--color-input, #cbd5e1); border-radius: 0.375rem; background: var(--color-background, #fff); color: inherit; font: inherit; }
   .demo-main { flex: 1; min-width: 0; overflow: auto; padding: 1.25rem 1.5rem; background: var(--color-background, #fff); color: var(--color-foreground, #0f172a); font-size: 0.875rem; line-height: 1.25rem; }
-  .demo-main h1 { margin: 0 0 0.25rem; font-size: 1rem; line-height: 1.5rem; font-weight: 600; }
-  .demo-main p { margin: 0 0 0.75rem; color: var(--color-muted-foreground, #59687c); max-width: 60ch; }
+  .demo-body > h1 { margin: 0 0 0.25rem; font-size: 1rem; line-height: 1.5rem; font-weight: 600; }
+  .demo-body > p { margin: 0 0 0.75rem; color: var(--color-muted-foreground, #59687c); max-width: 60ch; }
   .demo-controls { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: center; margin: 1rem 0; }
   .demo-controls label { display: inline-flex; gap: 0.375rem; align-items: center; }
   .demo-controls select { font: inherit; color: inherit; background: var(--color-background, #fff); border: 1px solid var(--color-input, #cbd5e1); border-radius: 0.375rem; padding: 0.25rem 0.5rem; }
+  .demo-alerts { display: flex; flex-direction: column; gap: 0.75rem; max-width: 44rem; margin-top: 1.25rem; }
+  .demo-alerts-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
   .demo-readout { font-variant-numeric: tabular-nums; }
   .demo-avatar { flex: 0 0 auto; width: 2rem; height: 2rem; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; background: var(--color-muted, #f1f5f9); color: var(--color-foreground, #0f172a); font-size: 0.75rem; font-weight: 600; }
 </style>
@@ -88,7 +90,7 @@
       </div>
     </div>
     <div class="sp-notices">
-      <div class="sp-notice" data-demo="notice"><div><b class="sp-notice-title">A nudge</b>Notices sit here, at the foot.</div></div>
+      <div class="sp-alert sp-alert--compact" role="status" data-demo="notice"><svg class="sp-alert-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 9h.01"/><path d="M11 12h1v4h1"/></svg><div class="sp-alert-content"><p class="sp-alert-title">Notices sit here</p></div></div>
     </div>
     <div class="sp-foot" data-demo="foot"><span class="sp-foot-name">maya</span><button type="button" class="sp-foot-action" aria-label="Open in the full app" title="Open in the full app" data-demo="open-full"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"/><path d="M11 13l9 -9"/><path d="M15 4h5v5"/></svg></button><button type="button" style="border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;padding:0">Sign out</button></div>
   </aside>
@@ -108,11 +110,13 @@
       <label>Touch rows <select id="touch"><option value="0">off</option><option value="1">44 px</option></select></label>
     </div>
     <p class="demo-readout">Width: <span id="width">256</span> px. Folded: <span id="folded">none</span>.</p>
+    <div class="demo-alerts" id="alerts"></div>
+    <div class="demo-alerts demo-alerts-row" id="alerts-compact"></div>
     </div>
   </main>
 </div>
 <script type="module">
-import { mountPanel, attachListDetail } from '../sidepanel.js';
+import { mountPanel, attachListDetail, alertEl } from '../sidepanel.js';
 
 // Bulwark's themeSnapshotToCSS (lib/plugin-sandbox/host-theme.ts:116-134), as the frame runtime replays it.
 function snapshotCss(s) {
@@ -171,6 +175,24 @@ for (const item of document.querySelectorAll('.sp-section[data-sp-section="state
     item.setAttribute('aria-current', 'page');
     nav?.show(true);
   });
+}
+// The Alert, as the design kit's own page shows it: the five tones, one with actions, and the compact form.
+const ALERTS = [
+  ['neutral', 'You are viewing version 12', 'Changes made here are saved as a new version.'],
+  ['info', 'Scheduled for 26 November, 09:00', 'The entry goes live in the workspace time zone.'],
+  ['success', 'Published to 3 channels', 'Website, iOS app & Newsletter are up to date.'],
+  ['warning', 'This model has unpublished changes', 'Entries keep the old fields until the model is published.'],
+  ['error', 'Newsletter needs a cover image', 'Website & iOS app are published. Add an image to send the entry to Newsletter too.', [{ label: 'Add an Image' }, { label: 'Publish without Newsletter' }]],
+];
+for (const [tone, title, body, actions] of ALERTS) {
+  const el = alertEl({ tone, title, body, actions, onDismiss: () => {} });
+  el.dataset.demoAlert = tone;
+  $('alerts').append(el);
+}
+for (const [tone, title] of [['info', 'Autosaved 2 minutes ago'], ['error', 'Two fields need attention'], ['success', 'Channel connected'], ['warning', 'The trial ends in 3 days']]) {
+  const el = alertEl({ tone, title, compact: true });
+  el.dataset.demoCompact = tone;
+  $('alerts-compact').append(el);
 }
 document.documentElement.dataset.ready = '1';
 </script>
