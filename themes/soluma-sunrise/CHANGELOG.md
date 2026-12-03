@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.2 (2026-12-01)
+
+- The phone's bottom bar is drawn like the rail: the same dark ground in light and dark, quiet icons, a
+  faint slab under the finger, and the current app on a slab with the Sunrise along its edge.
+- It shows icons only. The names stay for screen readers. The bar is 56 px high with 44 px entries.
+
 ## 1.8.1 (2026-12-01)
 
 - The rail and the phone's bottom bar show Bulwark's own Files icon again, untouched.

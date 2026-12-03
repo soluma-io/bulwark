@@ -1,4 +1,4 @@
-/* Soluma Sunrise 1.8.1 — skin.css
+/* Soluma Sunrise 1.8.2 — skin.css
    Component rules the tokens cannot express. Colours come from theme.css (--sol-*) and the
    manifest (--color-*, --soluma-*), so nothing here is written twice for dark.
 
@@ -88,7 +88,7 @@ body[data-theme-skin="soluma-sunrise"] {
      The whole token set is re-declared here, so every utility inside the rail (and any menu
      that opens inside it) resolves to the dark palette without a rule of its own. */
 
-  :is(.w-14.bg-secondary, .w-14:has(> [data-window-rail])) {
+  :is(.w-14.bg-secondary, .w-14:has(> [data-window-rail]), [data-mobile-navigation]) {
     color-scheme: dark;
     --color-background: var(--sol-rail);
     --color-foreground: var(--soluma-ivory);
@@ -120,6 +120,9 @@ body[data-theme-skin="soluma-sunrise"] {
 
     background-color: var(--sol-rail);
     color: var(--soluma-ivory);
+  }
+
+  :is(.w-14.bg-secondary, .w-14:has(> [data-window-rail])) {
     /* The app sets this edge inline. */
     border-right-color: var(--sol-rail-edge) !important;
 
@@ -155,11 +158,81 @@ body[data-theme-skin="soluma-sunrise"] {
     }
   }
 
-  /* The phone's bottom bar marks the current app with a short bar under its icon: the Sunrise,
-     as the rail's edge is. */
-  [data-mobile-navigation] [aria-current="page"] .relative > span.rounded-full.bg-primary[class~="h-0.5"] {
-    background-color: var(--soluma-coral);
-    background-image: var(--soluma-sunrise);
+  /* ════════ The phone's bottom bar: the rail, lying down ════════
+     The same dark ground and tokens as the rail (declared above), the same edge towards the
+     page, and the same three states on a 40 px square around each icon: quiet at rest, a faint
+     Ivory slab under the finger, a stronger slab with the Sunrise along its outer edge for the
+     current app. Icons only: the names under them are hidden from the eye and kept for screen
+     readers (some entries are named by that text alone). The bar is 56 px high, as the rail is
+     wide: 44 px entries with 6 px above and below, plus Bulwark's own safe-area padding. Entry
+     widths are Bulwark's (52 px or more, the row scrolls when there are many). */
+  [data-mobile-navigation] {
+    border-top-color: var(--sol-rail-edge);
+
+    & > [data-mobile-navigation-scroll],
+    & > :is(a, button) {
+      margin-block: 6px;
+    }
+    :is(a, button) {
+      gap: 0;
+      min-height: 44px;
+      padding-block: 0;
+    }
+    /* Bulwark lights the icon on hover only where a pointer can hover; under a finger too. */
+    :is(a, button):is(:hover, :active) {
+      color: var(--color-foreground);
+    }
+    /* The name: there for assistive technology, not drawn. */
+    :is(a, button) > span[class~="text-[0.625rem]"] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    /* The square around the icon. */
+    :is(a, button) > .relative {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-lg);
+      transition: background-color 150ms var(--soluma-ease-out);
+    }
+    :is(a, button):is(:hover, :active) > .relative {
+      background-color: var(--color-muted);
+    }
+    :is(a, button):has(> .relative > span.rounded-full.bg-primary[class~="h-0.5"]) > .relative {
+      background-color: var(--color-accent);
+    }
+    /* Bulwark's short bar under the current icon becomes the rail's edge, turned to lie along
+       the foot of the square: 20 px long, 3 px thick, the Sunrise. */
+    :is(a, button) > .relative > span.rounded-full.bg-primary[class~="h-0.5"] {
+      bottom: 0;
+      width: 20px;
+      height: 3px;
+      border-radius: var(--radius-full) var(--radius-full) 0 0;
+      background-color: var(--soluma-coral);
+      background-image: var(--soluma-sunrise);
+    }
+    /* Counters and dots were placed from the icon's corner; the square is 10 px larger on each
+       side, so they are moved in by that much and sit where they sat. */
+    :is(a, button) > .relative > span.absolute[class~="-top-1.5"] {
+      top: 4px;
+      inset-inline-end: 0;
+    }
+    :is(a, button) > .relative > span.absolute[class~="-top-0.5"][class~="-end-1"] {
+      top: 8px;
+      inset-inline-end: 6px;
+    }
+    :is(a, button) > .relative > span.absolute[class~="-top-0.5"][class~="-end-0.5"] {
+      top: 8px;
+      inset-inline-end: 8px;
+    }
   }
 
   /* Unread counters on the navigation are a brand mark, not alarm red: the middle step with a
