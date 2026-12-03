@@ -1,0 +1,247 @@
+// The kit's own test: the demo page in Chromium, under themes captured from a running Bulwark
+// (demo/themes.json), light and dark. It checks that every state takes its colours from the theme
+// variables, the accordion and its kept state, and the resize handle (drag, keys, double-click, limits,
+// kept width, right-to-left). Screenshots go to test/out/.
+//   docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/kit" -w /kit/test \
+//     mcr.microsoft.com/playwright:v1.65.1-noble node kit.test.mjs
+// SPDX-License-Identifier: AGPL-3.0-only
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const kit = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const out = path.join(kit, 'test', 'out');
+fs.mkdirSync(out, { recursive: true });
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json' };
+const server = http.createServer((req, res) => {
+  const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\/$/, '/index.html');
+  const file = path.join(kit, rel);
+  if (!file.startsWith(kit + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
+  res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
+  fs.createReadStream(file).pipe(res);
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}/demo/`;
+
+const results = [];
+const check = (name, ok, detail) => { results.push({ name, ok: !!ok, ...(ok || detail === undefined ? {} : { detail }) }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok || detail === undefined ? '' : ' ' + JSON.stringify(detail).slice(0, 400)}`); };
+
+// 0. The stylesheet itself: no colour of its own outside a var() fallback, and no variable Bulwark does not hand to frames.
+const css = fs.readFileSync(path.join(kit, 'sidepanel.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const tokens = new Set(JSON.parse(fs.readFileSync(path.join(kit, 'theme-tokens.json'), 'utf8')).tokens);
+const used = [...new Set([...css.matchAll(/var\((--(?!sp-)[a-z0-9-]+)/g)].map((m) => m[1]))];
+check('css: every theme variable it reads is one Bulwark hands to frames', used.length > 8 && used.every((v) => tokens.has(v)), used.filter((v) => !tokens.has(v)));
+// The menu's shadow is Tailwind's shadow-lg, black at 10%: a shadow, not a colour of the theme.
+const bare = css.replace(/box-shadow: 0 10px 15px -3px rgb\(0 0 0 \/ 0\.1\), 0 4px 6px -4px rgb\(0 0 0 \/ 0\.1\);/, '').replace(/var\(--(?!sp-)[a-z0-9-]+,\s*[^()]+\)/g, 'var()');
+const literals = bare.match(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(|\boklch\(/g) || [];
+check('css: no colour of its own (only fallbacks inside var())', literals.length === 0, literals);
+const js = fs.readFileSync(path.join(kit, 'sidepanel.js'), 'utf8');
+check('js: nothing Bulwark\'s admin upload refuses (eval, new Function, innerHTML =, document.cookie, document.write)', ![/\beval\s*\(/, /\bnew\s+Function\s*\(/, /document\.cookie/, /document\.write/, /innerHTML\s*=/].some((re) => re.test(js)));
+
+const browser = await chromium.launch();
+const COMBOS = (process.env.COMBOS || 'soluma-sunrise:light,soluma-sunrise:dark,builtin-nord:light,builtin-nord:dark,builtin-catppuccin:light,builtin-catppuccin:dark,default:light,default:dark').split(',');
+
+// What the page computes for a CSS colour expression, through a probe element (so "the accent" is compared as the browser resolves it).
+const probe = (page, expr) => page.evaluate((e) => {
+  const el = document.body.appendChild(document.createElement('span'));
+  el.style.color = e;
+  const v = getComputedStyle(el).color;
+  el.remove();
+  return v;
+}, expr);
+const style = (page, sel, props) => page.evaluate(([s, p]) => { const cs = getComputedStyle(document.querySelector(s)); return Object.fromEntries(p.map((k) => [k, cs.getPropertyValue(k)])); }, [sel, props]);
+const mix = (name, pct) => `color-mix(in oklab, var(--color-${name}) ${pct}%, transparent)`;
+const still = (page) => page.waitForTimeout(260); // past the 150 ms colour transition
+
+for (const combo of COMBOS) {
+  const [theme, mode] = combo.split(':');
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 720 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${base}?theme=${theme}&mode=${mode}`);
+  await page.waitForSelector('html[data-ready="1"]');
+  await page.mouse.move(900, 600);
+  await still(page);
+  const T = async (name) => probe(page, `var(--color-${name})`);
+  const c = { fg: await T('foreground'), quiet: await T('muted-foreground'), accent: await T('accent'), accentFg: await T('accent-foreground'), primary: await T('primary'), primaryFg: await T('primary-foreground'), secondary: await T('secondary'), border: await T('border'), ring: await T('ring') };
+
+  // The panel and a section heading.
+  const panel = await style(page, '.sp-panel', ['background-color', 'border-inline-end-color', 'width']);
+  const title = await style(page, '.sp-section-title', ['font-size', 'font-weight', 'color', 'text-transform', 'letter-spacing']);
+  const chev = await style(page, '.sp-section-toggle > .sp-chevron-open', ['color', 'width', 'display']);
+  check(`${combo}: the panel is the theme's secondary surface with its border, 256 px wide`, panel['background-color'] === c.secondary && panel['border-inline-end-color'] === c.border && panel.width === '256px', { panel, c });
+  check(`${combo}: a section title is 14 px, semibold, in the foreground colour, as written; its chevron 14 px and quiet`,
+    title['font-size'] === '14px' && title['font-weight'] === '600' && title.color === c.fg && title['text-transform'] === 'none' && chev.color === c.quiet && chev.width === '14px', { title, chev });
+
+  // Item states.
+  const rest = await style(page, '[data-demo="rest"]', ['color', 'background-color', 'border-inline-start-color', 'border-inline-start-width', 'font-weight', 'padding-inline-start']);
+  const sel = await style(page, '[data-demo="selected"]', ['color', 'background-color', 'border-inline-start-color', 'font-weight']);
+  check(`${combo}: at rest a row is foreground on nothing, with a clear 2 px start edge`, rest.color === c.fg && rest['background-color'] === 'rgba(0, 0, 0, 0)' && rest['border-inline-start-width'] === '2px' && rest['border-inline-start-color'] === 'rgba(0, 0, 0, 0)' && rest['font-weight'] === '400' && rest['padding-inline-start'] === '28px', rest);
+  check(`${combo}: the selected row is the accent with its text colour, semibold, the start edge in the primary`, sel['background-color'] === c.accent && sel.color === c.accentFg && sel['font-weight'] === '600' && sel['border-inline-start-color'] === c.primary, { sel, c });
+  await page.hover('[data-demo="rest"]');
+  await still(page);
+  const hover = await style(page, '[data-demo="rest"]', ['background-color']);
+  const hoverWant = await probe(page, mix('muted', 50));
+  check(`${combo}: hover is half of the muted colour`, hover['background-color'] === hoverWant && hoverWant !== 'rgba(0, 0, 0, 0)', { hover, hoverWant });
+  await page.mouse.move(900, 600);
+  await page.focus('.sp-section[data-sp-section="states"] .sp-section-toggle');
+  await page.keyboard.press('Tab'); // the Add button
+  await page.keyboard.press('Tab'); // the first row
+  await still(page);
+  const focus = await page.evaluate(() => { const el = document.activeElement; const cs = getComputedStyle(el); return { demo: el.dataset.demo, visible: el.matches(':focus-visible'), color: cs.outlineColor, width: cs.outlineWidth, style: cs.outlineStyle, offset: cs.outlineOffset }; });
+  check(`${combo}: keyboard focus on a row is a 2 px outline in the ring colour, drawn inside`, focus.demo === 'rest' && focus.visible && focus.color === c.ring && focus.width === '2px' && focus.style === 'solid' && focus.offset === '-2px', { focus, ring: c.ring });
+  const dis = await style(page, '[data-demo="disabled"]', ['color', 'cursor', 'background-color']);
+  const drop = await style(page, '[data-demo="drop"]', ['background-color', 'box-shadow']);
+  const dropWant = await probe(page, mix('primary', 20));
+  check(`${combo}: a row that is not available is quiet; a drop target is a fifth of the primary with a 2 px inner ring`, dis.color === c.quiet && dis.cursor === 'default' && drop['background-color'] === dropWant && drop['box-shadow'].includes(c.primary) && drop['box-shadow'].includes('inset'), { dis, drop, dropWant });
+  const count = await style(page, '[data-demo="unread"] .sp-count', ['color', 'font-weight', 'font-size', 'background-color']);
+  const unreadName = await style(page, '[data-demo="unread"] .sp-item-label', ['font-weight']);
+  const dot = await style(page, '[data-demo="dot"] .sp-dot', ['background-color', 'width']);
+  const badge = await style(page, '[data-demo="mention"] .sp-badge', ['background-color', 'color', 'font-weight']);
+  check(`${combo}: an unread count is a plain semibold number, the dot and the mention badge are the primary`, count.color === c.fg && count['font-weight'] === '600' && count['font-size'] === '12px' && count['background-color'] === 'rgba(0, 0, 0, 0)' && unreadName['font-weight'] === '600' && dot['background-color'] === c.primary && dot.width === '8px' && badge['background-color'] === c.primary && badge.color === c.primaryFg, { count, dot, badge });
+  const sub = await style(page, '[data-demo="two-line"] .sp-item-sub', ['color', 'font-size']);
+  check(`${combo}: a row's second line is 12 px and quiet`, sub.color === c.quiet && sub['font-size'] === '12px', sub);
+
+  // The handle.
+  const handle = await style(page, '.sp-handle', ['width', 'cursor', 'background-color', 'touch-action']);
+  await page.hover('.sp-handle');
+  await still(page);
+  const handleHover = await style(page, '.sp-handle', ['background-color']);
+  const handleHoverWant = await probe(page, mix('primary', 30));
+  await page.mouse.move(900, 600);
+  await page.focus('.sp-handle');
+  await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); // keyboard modality, so :focus-visible applies
+  await still(page);
+  const handleFocus = await page.evaluate(() => { const el = document.activeElement; const cs = getComputedStyle(el); return { isHandle: el.classList.contains('sp-handle'), bg: cs.backgroundColor, outline: cs.outlineColor, width: cs.outlineWidth, role: el.getAttribute('role'), now: el.getAttribute('aria-valuenow'), min: el.getAttribute('aria-valuemin'), max: el.getAttribute('aria-valuemax'), label: el.getAttribute('aria-label'), orientation: el.getAttribute('aria-orientation') }; });
+  const handleFocusWant = await probe(page, mix('primary', 40));
+  check(`${combo}: the handle is a 4 px seam; hover and focus tint it with the primary, focus adds the ring`, handle.width === '4px' && handle.cursor === 'col-resize' && handle['background-color'] === 'rgba(0, 0, 0, 0)' && handle['touch-action'] === 'none' && handleHover['background-color'] === handleHoverWant && handleFocus.isHandle && handleFocus.bg === handleFocusWant && handleFocus.outline === c.ring && handleFocus.width === '2px', { handle, handleHover, handleHoverWant, handleFocus, handleFocusWant });
+  check(`${combo}: the handle is a named separator that says the panel's width and limits`, handleFocus.role === 'separator' && handleFocus.orientation === 'vertical' && handleFocus.now === '256' && handleFocus.min === '180' && handleFocus.max === '400' && handleFocus.label === 'Resize demo panel', handleFocus);
+  await page.mouse.move(900, 600);
+  await page.evaluate(() => document.activeElement.blur());
+  await still(page);
+  await page.screenshot({ path: path.join(out, `kit-${theme}-${mode}.png`) });
+
+  // The header and its "+" menu; the notice at the foot.
+  const head = await page.evaluate(() => { const h = document.querySelector('.sp-head'); const cs = getComputedStyle(h); const a = getComputedStyle(h.querySelector('.sp-head-action')); return { height: cs.height, border: cs.borderBottomColor, buttons: h.querySelectorAll(':scope > button').length, mark: getComputedStyle(h.querySelector('.sp-head-mark')).width, action: a.width, title: getComputedStyle(h.querySelector('.sp-head-title')).fontWeight, menuHidden: document.getElementById('demo-menu').hidden }; });
+  await page.hover('.sp-head-action');
+  await still(page);
+  const addHover = await style(page, '.sp-head-action', ['background-color', 'color']);
+  await page.mouse.move(900, 600);
+  await page.focus('.sp-head-action');
+  await page.keyboard.press('Enter');
+  await still(page);
+  const menu = await page.evaluate(() => { const m = document.getElementById('demo-menu'); const cs = getComputedStyle(m); const b = m.getBoundingClientRect(); const a = document.querySelector('.sp-head-action').getBoundingClientRect(); return { hidden: m.hidden, role: m.getAttribute('role'), expanded: document.querySelector('.sp-head-action').getAttribute('aria-expanded'), bg: cs.backgroundColor, border: cs.borderTopColor, position: cs.position, width: Math.round(b.width), below: Math.round(b.top - a.bottom), endAligned: Math.abs(Math.round(b.right - a.right)) <= 1 || b.left <= 5, focus: document.activeElement.dataset.demo, focusBg: getComputedStyle(document.activeElement).backgroundColor, sep: getComputedStyle(m.querySelector('.sp-menu-separator')).backgroundColor, roles: [...m.querySelectorAll('.sp-menu-item')].map((i) => i.getAttribute('role')).join() }; });
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
+  const third = await page.evaluate(() => document.activeElement.dataset.demo);
+  await page.keyboard.press('ArrowDown');
+  const wrapped = await page.evaluate(() => document.activeElement.dataset.demo);
+  await page.keyboard.press('Escape');
+  const closed = await page.evaluate(() => ({ hidden: document.getElementById('demo-menu').hidden, focus: document.activeElement.classList.contains('sp-head-action') }));
+  await page.click('.sp-head-action');
+  await page.mouse.click(900, 600);
+  const outside = await page.evaluate(() => document.getElementById('demo-menu').hidden);
+  await page.click('.sp-head-action');
+  await page.click('[data-demo="menu-second"]');
+  const chosen = await page.evaluate(() => document.getElementById('demo-menu').hidden);
+  const bgWant = await T('background'); const mutedWant = await T('muted');
+  check(`${combo}: the header is 56 px with the mark, the title and one button, "+", which takes the accent on hover`, head.height === '56px' && head.border === c.border && head.buttons === 1 && head.mark === '20px' && head.action === '32px' && head.title === '600' && head.menuHidden && addHover['background-color'] === c.accent && addHover.color === c.accentFg, { head, addHover });
+  check(`${combo}: "+" opens a menu under it in the theme's colours; the arrows walk it and wrap, Escape, a press outside and a choice close it`, !menu.hidden && menu.role === 'menu' && menu.expanded === 'true' && menu.bg === bgWant && menu.border === c.border && menu.position === 'fixed' && menu.width >= 200 && menu.below === 4 && menu.endAligned && menu.focus === 'menu-first' && menu.focusBg === mutedWant && menu.sep === c.border && menu.roles === 'menuitem,menuitem,menuitem' && third === 'menu-third' && wrapped === 'menu-first' && closed.hidden && closed.focus && outside && chosen, { menu, third, wrapped, closed, outside, chosen, bgWant, mutedWant });
+  const foot = await page.evaluate(() => { const n = document.querySelector('[data-demo="notice"]').getBoundingClientRect(); const cs = getComputedStyle(document.querySelector('[data-demo="notice"]')); return { belowList: n.top >= document.querySelector('.sp-scroll').getBoundingClientRect().bottom - 1, aboveFoot: n.bottom <= document.querySelector('[data-demo="foot"]').getBoundingClientRect().top + 1, bg: cs.backgroundColor, border: cs.borderTopColor, footColor: getComputedStyle(document.querySelector('[data-demo="foot"]')).color }; });
+  check(`${combo}: a notice sits at the foot of the panel, above the footer, as a bordered card`, foot.belowList && foot.aboveFoot && foot.bg === bgWant && foot.border === c.border && foot.footColor === c.quiet, foot);
+  const full = await page.evaluate(() => { const b = document.querySelector('[data-demo="open-full"]'); const f = [...b.parentElement.children]; const cs = getComputedStyle(b); return { place: f.indexOf(b), of: f.length, inHead: !!document.querySelector('.sp-head [data-demo="open-full"]'), label: b.getAttribute('aria-label'), title: b.title, width: cs.width, color: cs.color }; });
+  check(`${combo}: "open in the full app" is a named 24 px button in the footer, between the name and Sign out, not in the header`, full.place === 1 && full.of === 3 && !full.inHead && full.label === 'Open in the full app' && full.title === full.label && full.width === '24px' && full.color === c.quiet, full);
+  await page.mouse.move(900, 600);
+
+  // The accordion.
+  const toggle = page.locator('.sp-section[data-sp-section="people"] .sp-section-toggle');
+  const before = await page.evaluate(() => { const s = document.querySelector('.sp-section[data-sp-section="people"]'); const t = s.querySelector('.sp-section-toggle'); const b = s.querySelector('.sp-section-body'); return { expanded: t.getAttribute('aria-expanded'), controls: t.getAttribute('aria-controls') === b.id, hidden: b.hidden, open: getComputedStyle(t.querySelector('.sp-chevron-open')).display, closed: getComputedStyle(t.querySelector('.sp-chevron-closed')).display }; });
+  await toggle.click();
+  const folded = await page.evaluate(() => { const s = document.querySelector('.sp-section[data-sp-section="people"]'); const t = s.querySelector('.sp-section-toggle'); const b = s.querySelector('.sp-section-body'); return { expanded: t.getAttribute('aria-expanded'), hidden: b.hidden, shown: getComputedStyle(b).display, open: getComputedStyle(t.querySelector('.sp-chevron-open')).display, closed: getComputedStyle(t.querySelector('.sp-chevron-closed')).display, rows: [...b.querySelectorAll('.sp-item')].filter((r) => r.offsetParent !== null).length }; });
+  check(`${combo}: a click on a section title folds it (aria-expanded, the rows gone, the chevron to the side)`, before.expanded === 'true' && before.controls && !before.hidden && before.open !== 'none' && before.closed === 'none' && folded.expanded === 'false' && folded.hidden && folded.shown === 'none' && folded.open === 'none' && folded.closed !== 'none' && folded.rows === 0, { before, folded });
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  const reopened = await toggle.getAttribute('aria-expanded');
+  await page.keyboard.press('Space');
+  const refolded = await toggle.getAttribute('aria-expanded');
+  check(`${combo}: Enter and Space on the title open and fold it`, reopened === 'true' && refolded === 'false', { reopened, refolded });
+
+  // The resize handle.
+  const width = () => page.evaluate(() => Math.round(document.querySelector('.sp-panel').getBoundingClientRect().width));
+  const box = await page.locator('.sp-handle').boundingBox();
+  const y = box.y + 300;
+  const x0 = box.x + box.width / 2;
+  await page.mouse.move(x0, y); await page.mouse.down(); await page.mouse.move(x0 + 30, y, { steps: 3 }); await page.mouse.move(x0 + 60, y, { steps: 3 });
+  const midDrag = await page.evaluate(() => ({ dragging: document.querySelector('.sp-handle').classList.contains('sp-dragging'), locked: document.documentElement.classList.contains('sp-resizing') }));
+  await page.mouse.up();
+  const dragged = await width();
+  const afterDrag = await page.evaluate(() => ({ locked: document.documentElement.classList.contains('sp-resizing'), now: document.querySelector('.sp-handle').getAttribute('aria-valuenow') }));
+  check(`${combo}: dragging the seam 60 px widens the panel by 60 px`, dragged === 316 && midDrag.dragging && midDrag.locked && !afterDrag.locked && afterDrag.now === '316', { dragged, midDrag, afterDrag });
+  await page.mouse.move(x0 + 60, y); await page.mouse.down(); await page.mouse.move(x0 + 500, y, { steps: 5 }); await page.mouse.up();
+  const atMax = await width();
+  await page.mouse.move(256 + 144, y); await page.mouse.down(); await page.mouse.move(20, y, { steps: 5 }); await page.mouse.up();
+  const atMin = await width();
+  check(`${combo}: the width stops at 400 px and at 180 px`, atMax === 400 && atMin === 180, { atMax, atMin });
+  await page.focus('.sp-handle');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  const keyedUp = await width();
+  await page.keyboard.press('ArrowLeft');
+  const keyedDown = await width();
+  check(`${combo}: the arrow keys move the seam 10 px a press`, keyedUp === 210 && keyedDown === 200, { keyedUp, keyedDown });
+  await page.reload();
+  await page.waitForSelector('html[data-ready="1"]');
+  const kept = { width: await width(), folded: await page.locator('.sp-section[data-sp-section="people"] .sp-section-toggle').getAttribute('aria-expanded'), other: await page.locator('.sp-section[data-sp-section="states"] .sp-section-toggle').getAttribute('aria-expanded') };
+  check(`${combo}: after a reload the width and the folded section are as they were left`, kept.width === 200 && kept.folded === 'false' && kept.other === 'true', kept);
+  await page.locator('.sp-handle').dblclick();
+  const reset = await width();
+  await page.reload();
+  await page.waitForSelector('html[data-ready="1"]');
+  const resetKept = await width();
+  check(`${combo}: a double-click puts the width back to 256 px, and that is kept`, reset === 256 && resetKept === 256, { reset, resetKept });
+
+  // The theme changes under the page, as a 'theme-change' does in a frame: the same rows follow.
+  const otherMode = mode === 'dark' ? 'light' : 'dark';
+  await page.selectOption('#mode', otherMode);
+  await still(page);
+  const sel2 = await style(page, '[data-demo="selected"]', ['background-color', 'color']);
+  const want2 = { bg: await T('accent'), fg: await T('accent-foreground') };
+  check(`${combo}: when the theme switches to ${otherMode} the selected row takes the new accent at once`, sel2['background-color'] === want2.bg && sel2.color === want2.fg && want2.bg !== c.accent, { sel2, want2, was: c.accent });
+  check(`${combo}: no script errors`, errors.length === 0, errors);
+  await ctx.close();
+}
+
+// Once: right-to-left (the panel on the right, a drag to the left widens it), touch rows, a narrow frame.
+{
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 720 } });
+  const page = await ctx.newPage();
+  await page.goto(`${base}?theme=builtin-nord&mode=light&dir=rtl&touch=1`);
+  await page.waitForSelector('html[data-ready="1"]');
+  const geo = await page.evaluate(() => { const p = document.querySelector('.sp-panel').getBoundingClientRect(); const cs = getComputedStyle(document.querySelector('[data-demo="rest"]')); return { right: Math.round(p.right), width: Math.round(p.width), minHeight: cs.minHeight, height: Math.round(document.querySelector('[data-demo="rest"]').getBoundingClientRect().height), padRight: cs.paddingRight, borderRight: cs.borderRightWidth }; });
+  const box = await page.locator('.sp-handle').boundingBox();
+  const x0 = box.x + box.width / 2;
+  await page.mouse.move(x0, 400); await page.mouse.down(); await page.mouse.move(x0 - 50, 400, { steps: 4 }); await page.mouse.up();
+  const widened = await page.evaluate(() => Math.round(document.querySelector('.sp-panel').getBoundingClientRect().width));
+  await page.focus('.sp-handle');
+  await page.keyboard.press('ArrowLeft');
+  const keyed = await page.evaluate(() => Math.round(document.querySelector('.sp-panel').getBoundingClientRect().width));
+  check('right-to-left: the panel is on the right, its rows indent from the right, a drag or an arrow to the left widens it', geo.right === 1100 && geo.padRight === '28px' && geo.borderRight === '2px' && widened === geo.width + 50 && keyed === widened + 10, { geo, widened, keyed });
+  check('touch: rows are at least 44 px high when Bulwark says so (--touch-row-min-h)', geo.minHeight === '44px' && geo.height >= 44, geo);
+  await page.setViewportSize({ width: 620, height: 720 });
+  await page.reload();
+  await page.waitForSelector('html[data-ready="1"]');
+  await page.locator('.sp-handle').dblclick();
+  const box2 = await page.locator('.sp-handle').boundingBox();
+  await page.mouse.move(box2.x + 2, 400); await page.mouse.down(); await page.mouse.move(box2.x - 300, 400, { steps: 4 }); await page.mouse.up();
+  const narrow = await page.evaluate(() => ({ width: Math.round(document.querySelector('.sp-panel').getBoundingClientRect().width), max: document.querySelector('.sp-handle').getAttribute('aria-valuemax') }));
+  check('a narrow frame: the panel leaves the content its 320 px (620 px wide: at most 300)', narrow.width === 300 && narrow.max === '300', narrow);
+  await ctx.close();
+}
+
+await browser.close();
+server.close();
+const failed = results.filter((r) => !r.ok);
+fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 1));
+console.log(`passed ${results.length - failed.length}, failed ${failed.length}`);
+process.exit(failed.length ? 1 : 0);

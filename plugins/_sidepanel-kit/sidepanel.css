@@ -1,0 +1,677 @@
+/* Side panel kit 1.1.0 for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
+   SPDX-License-Identifier: AGPL-3.0-only
+
+   A plugin's own side panel, drawn inside its sandboxed frame so that it reads as one of
+   Bulwark's: the Mail sidebar's section headings, rows and resize handle, rebuilt from the
+   theme variables Bulwark hands every frame (lib/plugin-sandbox/host-theme.ts THEME_TOKENS,
+   Bulwark 1.22.1). No colour of ours is in here. Every var() carries the value of Bulwark's
+   default light theme as its fallback, so the panel also draws where no theme arrived.
+
+   Each rule names the Bulwark source it mirrors (file:line at tag 1.22.1). The Tailwind
+   classes there are written out here: Bulwark's utilities do not exist in a plugin frame
+   beyond the ones its own UI kit happens to use.
+
+   Sizes are in rem, as in Bulwark: the frame's root font size is the user's text size
+   setting (--font-size-base). */
+
+/* == Local names for the mixes Bulwark writes as bg-muted/50 and the like == */
+.sp-root,
+.sp-panel,
+.sp-handle {
+  --sp-fg: var(--color-foreground, #0f172a);
+  --sp-quiet: var(--color-muted-foreground, #59687c);
+  --sp-muted: var(--color-muted, #f1f5f9);
+  --sp-accent: var(--color-accent, #dbeafe);
+  --sp-accent-fg: var(--color-accent-foreground, #1e40af);
+  --sp-primary: var(--color-primary, #3b82f6);
+  --sp-primary-fg: var(--color-primary-foreground, #ffffff);
+  --sp-border: var(--color-border, #e2e8f0);
+  --sp-ring: var(--color-ring, #2563eb);
+  --sp-surface: var(--color-secondary, #f1f5f9);
+  --sp-row-py: var(--density-sidebar-py, 4px);
+  --sp-row-min-h: var(--touch-row-min-h, 0px);
+}
+
+/* The row that holds the panel, its handle and the plugin's content. */
+.sp-root {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+.sp-root *,
+.sp-panel *,
+.sp-panel {
+  box-sizing: border-box;
+}
+
+/* == The panel ==
+   components/layout/sidebar.tsx:2692-2695 "relative flex flex-col h-full border-e
+   bg-secondary border-border"; components/contacts/contacts-sidebar.tsx:282. Its width is
+   the inline style Bulwark sets from the stored width (components/mail/mail-app.tsx:6707);
+   here the --sp-width variable, set by sidepanel.js. */
+.sp-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  width: var(--sp-width, 256px);
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--sp-surface);
+  color: var(--sp-fg);
+  border-inline-end: 1px solid var(--sp-border);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+/* While the handle is dragged nothing in the frame selects or animates
+   (resize-handle.tsx:80-81 sets the cursor and user-select on the body). */
+.sp-resizing,
+.sp-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+/* The panel's own header: the app's name and its buttons.
+   contacts-sidebar.tsx:285-288, calendar-sidebar-header.tsx:28-29 "px-3 h-14 box-content
+   border-b border-border flex items-center justify-between flex-shrink-0", title "text-sm
+   font-semibold truncate". */
+.sp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  flex-shrink: 0;
+  box-sizing: content-box;
+  height: 3.5rem;
+  padding-inline: 0.75rem;
+  border-bottom: 1px solid var(--sp-border);
+}
+.sp-head-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+}
+
+/* The plugin's mark before the title (the suite's icon for it), 20 px. Bulwark's own
+   headers have none; Soluma Sunrise 1.7.0 gives its built-in panels one the same size. */
+.sp-head-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-inline-end: 0.375rem;
+}
+/* The header's 4 px gap is not added to the mark's own 6 px. */
+.sp-head-mark + .sp-head-title {
+  margin-inline-start: -0.25rem;
+}
+.sp-head-mark > svg {
+  width: 100%;
+  height: 100%;
+}
+/* The header's one button: Contacts' "+" (contacts-sidebar.tsx:291-303), Bulwark's ghost
+   icon button, 32 px with a 16 px glyph, the accent on hover (components/ui/button.tsx:21,
+   :49; rounded-md, :42). It opens the menu below. */
+.sp-head-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 200ms cubic-bezier(0.4, 0, 0.2, 1), color 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sp-head-action:hover,
+.sp-head-action[aria-expanded="true"] {
+  background: var(--sp-accent);
+  color: var(--sp-accent-fg);
+}
+.sp-head-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+  background: transparent;
+}
+.sp-head-action > svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* == The "+" menu ==
+   Bulwark's context menu, as Contacts opens it from its "+" (contacts-sidebar.tsx:304-317).
+   It is for making things only (New message, New group); "open in the full app" is not in it.
+   Panel: "fixed w-max min-w-[200px]" with "bg-background rounded-md shadow-lg border
+   border-border" and "py-1" inside (components/ui/context-menu.tsx:622-626, :645, :673).
+   Entry: "w-full px-3 py-1.5 text-sm text-start flex items-center gap-2", 44 px on touch,
+   "hover:bg-muted", "focus-visible:bg-muted" with no outline, a 16 px icon (:713-719,
+   :738). Divider: "h-px bg-border my-1" (:847). The shadow is Tailwind's shadow-lg. */
+.sp-menu {
+  position: fixed;
+  z-index: 50;
+  width: max-content;
+  min-width: 200px;
+  max-width: calc(100vw - 8px);
+  margin: 0;
+  padding: 0.25rem 0;
+  border: 1px solid var(--sp-border);
+  border-radius: 0.375rem;
+  background: var(--color-background, #ffffff);
+  color: var(--sp-fg);
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  outline: none;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.sp-menu[hidden] {
+  display: none;
+}
+.sp-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: var(--sp-row-min-h);
+  margin: 0;
+  padding: 0.375rem 0.75rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sp-menu-item:hover,
+.sp-menu-item:focus-visible {
+  background: var(--sp-muted);
+  outline: none;
+}
+.sp-menu-item:disabled,
+.sp-menu-item[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: transparent;
+}
+.sp-menu-item > svg {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+}
+.sp-menu-separator {
+  height: 1px;
+  margin: 0.25rem 0;
+  background: var(--sp-border);
+}
+
+/* The part that scrolls. sidebar.tsx:2845 "flex-1 min-h-0 overflow-y-auto". */
+.sp-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* == A section and its heading ==
+   sidebar.tsx:759-870 SidebarSectionHeader, the same heading Bulwark draws for a plugin's
+   section in the Mail sidebar (components/plugins/plugin-sidebar-sections.tsx:46-60).
+   Row: "group w-full flex items-center pb-1 select-none rounded-sm hover:bg-muted/40
+   transition-colors" with px-3 and pt-5 (pt-3 for the first, sidebar.tsx:806-807). */
+.sp-section-head {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 1.25rem 0.75rem 0.25rem;
+  border-radius: 0.125rem;
+  user-select: none;
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sp-section:first-child > .sp-section-head,
+.sp-section-head.sp-first {
+  padding-top: 0.75rem;
+}
+.sp-section-head:hover {
+  background: color-mix(in oklab, var(--sp-muted) 40%, transparent);
+}
+/* The toggle is one button; the heading's other buttons sit beside it, never inside
+   (sidebar.tsx:812-816). "flex flex-1 min-w-0 items-center text-start rounded-sm". */
+.sp-section-toggle {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.125rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+/* The chevron: down when open, right when folded, 14 px, quiet (sidebar.tsx:839-843).
+   Both glyphs are in the button; aria-expanded picks one. Nothing animates: Bulwark swaps
+   the icon and takes the rows out of the page (sidebar.tsx:2096). */
+.sp-chevron {
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--sp-quiet);
+}
+.sp-section-toggle[aria-expanded="true"] > .sp-chevron-closed,
+.sp-section-toggle[aria-expanded="false"] > .sp-chevron-open {
+  display: none;
+}
+/* The mirrored chevron for right-to-left: Bulwark's folded chevron points to the row. */
+.sp-section-toggle:dir(rtl) > .sp-chevron-closed {
+  transform: scaleX(-1);
+}
+/* The name: "ms-1.5 text-sm font-semibold text-foreground truncate" (sidebar.tsx:808-810). */
+.sp-section-title {
+  min-width: 0;
+  margin-inline-start: 0.375rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  color: var(--sp-fg);
+}
+/* A section inside a section (a shared account's folders): "px-4 pt-2", "text-xs
+   font-semibold text-muted-foreground" (sidebar.tsx:806-809). */
+.sp-section-head.sp-sub {
+  padding: 0.5rem 1rem 0.25rem;
+}
+.sp-section-head.sp-sub .sp-section-title {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--sp-quiet);
+}
+/* A button beside the heading (Add, Settings): "-my-0.5 h-6 w-6 rounded
+   text-muted-foreground/70 hover:bg-muted hover:text-foreground" (sidebar.tsx:817). */
+.sp-section-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: -0.125rem 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: color-mix(in oklab, var(--sp-quiet) 70%, transparent);
+  cursor: pointer;
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sp-section-action:hover {
+  background: var(--sp-muted);
+  color: var(--sp-fg);
+}
+.sp-section-action > svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+/* A short note after the name (sidebar.tsx:848 `status`): what a folded section holds
+   unread, so folding it hides no news. Use it with .sp-count or .sp-dot. */
+.sp-section-status {
+  flex-shrink: 0;
+  margin-inline-start: 0.5rem;
+}
+.sp-section-body[hidden] {
+  display: none;
+}
+/* The "nothing here" line: lib/plugin-sandbox/ui-kit/components.tsx:1313-1315
+   "px-4 py-2 text-sm text-muted-foreground". */
+.sp-empty {
+  margin: 0;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--sp-quiet);
+}
+
+/* == An item ==
+   The Mail folder row, sidebar.tsx:526-545, as Bulwark's own in-frame copy of it does
+   (ui-kit/components.tsx:1293-1310 SidebarRow): "w-full flex items-center gap-2 text-sm
+   text-foreground text-start border-s-2 border-transparent transition-colors duration-150",
+   padding-block from the density setting, 44 px high on touch (--touch-row-min-h), the
+   name starting 28 px in (FOLDER_ROW_PX_BASE 8 + FOLDER_CHEVRON_SLOT 20,
+   components/boot-skeleton/mail-skeleton.tsx:52-53), "pe-2" at the end. */
+.sp-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: var(--sp-row-min-h);
+  margin: 0;
+  padding-block: var(--sp-row-py);
+  padding-inline: 28px 0.5rem;
+  border: 0;
+  border-inline-start: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--sp-fg);
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1), border-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+/* Hover: "hover:bg-muted/50" (sidebar.tsx:542). Bulwark's rows have no pressed style of
+   their own; a press keeps the hover. */
+.sp-item:hover {
+  background: color-mix(in oklab, var(--sp-muted) 50%, transparent);
+}
+/* Keyboard focus: Bulwark's one outline, 2 px of --color-ring (app/accessibility.css:113-128),
+   drawn inside because the panel clips (accessibility.css:130-137, the .focus-inset rows of
+   contacts-sidebar.tsx:831); the hover tint with it, as on SidebarRow (components.tsx:1300). */
+.sp-item:focus-visible {
+  outline: 2px solid var(--sp-ring);
+  outline-offset: -2px;
+  background: color-mix(in oklab, var(--sp-muted) 50%, transparent);
+}
+/* Selected: "bg-accent text-accent-foreground font-semibold border-s-2 border-primary"
+   (sidebar.tsx:541), marked with aria-current as Bulwark does (sidebar.tsx:586). */
+.sp-item[aria-current="page"],
+.sp-item[aria-current="true"] {
+  background: var(--sp-accent);
+  color: var(--sp-accent-fg);
+  font-weight: 600;
+  border-inline-start-color: var(--sp-primary);
+}
+/* Not available: Bulwark's row that only groups ("text-muted-foreground", "cursor-default
+   select-none", no hover; sidebar.tsx:537-539, 602). */
+.sp-item:disabled,
+.sp-item[aria-disabled="true"] {
+  background: transparent;
+  color: var(--sp-quiet);
+  cursor: default;
+}
+/* Something dragged over a row that takes it: "bg-primary/20 ring-2 ring-primary
+   ring-inset" (sidebar.tsx:545). */
+.sp-item.sp-drop,
+.sp-item[data-drop="true"] {
+  background: color-mix(in oklab, var(--sp-primary) 20%, transparent);
+  box-shadow: inset 0 0 0 2px var(--sp-primary);
+}
+/* The icon: a 16 px box (sidebar.tsx:608). */
+.sp-item-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+}
+/* The name: "flex-1 truncate" (sidebar.tsx:651). */
+.sp-item-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A row with a second line (a conversation's last message): the line is "block truncate
+   text-xs text-muted-foreground" (ui-kit/components.tsx:1104, ListRow's subtitle). */
+.sp-item-text {
+  flex: 1;
+  min-width: 0;
+}
+.sp-item-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.sp-item-sub {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 400;
+  color: var(--sp-quiet);
+}
+/* A quiet note at the end of a line (a time, a total): "text-xs tabular-nums
+   text-muted-foreground" (sidebar.tsx:341). */
+.sp-meta {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--sp-quiet);
+}
+/* What is unread: a plain number, "text-xs font-semibold tabular-nums text-foreground"
+   (sidebar.tsx:340), not a pill. */
+.sp-count {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--sp-fg);
+}
+/* The dot, for people who chose dots over numbers: "w-2 h-2 rounded-full bg-primary"
+   (sidebar.tsx:314). */
+.sp-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: var(--sp-primary);
+}
+/* What asks for you by name (a mention): Bulwark's one filled counter, "rounded-full
+   bg-primary text-primary-foreground font-semibold tabular-nums text-center"
+   (sidebar.tsx:641, the folded column's counter). There it is 12 px high over an icon;
+   in a row it takes the count's line, 16 px. */
+.sp-badge {
+  flex-shrink: 0;
+  min-width: 1rem;
+  height: 1rem;
+  padding: 0 0.25rem;
+  border-radius: 9999px;
+  background: var(--sp-primary);
+  color: var(--sp-primary-fg);
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+/* A row with something unread: the name in the weight Bulwark gives an unread message's
+   sender (components/email/thread-list-item.tsx:933 "font-semibold text-foreground"). */
+.sp-item[data-unread="true"] .sp-item-label {
+  font-weight: 600;
+}
+.sp-item[data-unread="true"] .sp-item-sub {
+  color: var(--sp-fg);
+}
+
+/* == The foot of the panel ==
+   Notices and nudges ("Verify this device") live here, above the footer, never between
+   the header and the list (Cameron, 2026-12-01). A notice is a small card on the page's
+   background: "rounded-md border border-border bg-background", 12 px text. The footer is
+   a line of its own under a top border (who is signed in, Sign out), quiet and 12 px. */
+.sp-notices {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+.sp-notices:empty {
+  display: none;
+}
+.sp-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--sp-border);
+  border-radius: 0.375rem;
+  background: var(--color-background, #ffffff);
+  color: var(--sp-fg);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+.sp-notice-title {
+  display: block;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-weight: 600;
+}
+.sp-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  padding: 0.5rem 0.75rem;
+  border-top: 1px solid var(--sp-border);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--sp-quiet);
+}
+.sp-foot-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* "Open in the full app" at app level: the square with an arrow, between the person's name
+   and Sign out, opening the full app at its home (Cameron, 2026-12-01). It has a title and
+   an aria-label ("Open in Element"). Never in the header. A quiet 24 px button, as the
+   buttons beside a section title (sidebar.tsx:817). The same glyph at item level sits at
+   the end of the content pane's header and opens the item on screen: that one is the
+   plugin's own, outside the panel. */
+.sp-foot-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sp-foot-action:hover {
+  background: var(--sp-muted);
+  color: var(--sp-fg);
+}
+.sp-foot-action > svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* == The resize handle ==
+   components/layout/resize-handle.tsx:169-181: "flex-shrink-0 hover:bg-primary/30
+   active:bg-primary/50 transition-colors relative z-10 focus-visible:bg-primary/40
+   touch-none w-1 -mx-0.5 cursor-col-resize", with a wider box inside to catch the pointer
+   ("absolute inset-y-0 -left-1 -right-1"). It sits after the panel, over the seam, and
+   adds no width of its own. */
+.sp-handle {
+  position: relative;
+  z-index: 10;
+  flex-shrink: 0;
+  width: 0.25rem;
+  margin-inline: -0.125rem;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sp-handle::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -0.25rem;
+  right: -0.25rem;
+}
+.sp-handle:hover {
+  background: color-mix(in oklab, var(--sp-primary) 30%, transparent);
+}
+.sp-handle:active,
+.sp-handle.sp-dragging {
+  background: color-mix(in oklab, var(--sp-primary) 50%, transparent);
+}
+/* The tint Bulwark gives it, and its one focus outline (accessibility.css:126-128 wins
+   over the handle's own outline-hidden there). */
+.sp-handle:focus-visible {
+  background: color-mix(in oklab, var(--sp-primary) 40%, transparent);
+  outline: 2px solid var(--sp-ring);
+  outline-offset: 2px;
+}
+
+/* == Other buttons in the panel ==
+   Any control of the panel that is not a row gets Bulwark's outline (accessibility.css:
+   126-128), 2 px outside. */
+.sp-section-toggle:focus-visible,
+.sp-section-action:focus-visible,
+.sp-head button:focus-visible,
+.sp-foot button:focus-visible,
+.sp-notice button:focus-visible {
+  outline: 2px solid var(--sp-ring);
+  outline-offset: 2px;
+}
+
+/* == Contrast themes and reduced motion ==
+   Forced colours drop backgrounds: the selected row says so in the system's own colours
+   (as accessibility.css does for its lists), outlines use Highlight. */
+@media (forced-colors: active) {
+  .sp-item[aria-current="page"],
+  .sp-item[aria-current="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-inline-start-color: HighlightText;
+  }
+  .sp-item:focus-visible,
+  .sp-handle:focus-visible,
+  .sp-section-toggle:focus-visible,
+  .sp-section-action:focus-visible {
+    outline-color: Highlight;
+  }
+  .sp-handle:hover,
+  .sp-handle:focus-visible,
+  .sp-handle.sp-dragging {
+    background: Highlight;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-item,
+  .sp-handle,
+  .sp-section-head,
+  .sp-section-action {
+    transition: none;
+  }
+}
