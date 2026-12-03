@@ -1,5 +1,25 @@
 # Side panel kit: changes
 
+## 1.5.0 (2026-12-03)
+
+- **The section header, Soluma's standard.** Under Soluma Sunrise a section heading is quiet at rest (the name in
+  sentence case, no chevron, no buttons). Under the pointer or with keyboard focus the row takes an item's hover
+  fill, a small chevron appears after the name and the heading's buttons at the end of the row. A click anywhere
+  on the row folds or opens the section; a click on one of its buttons does that button's thing. The row is an
+  item's box: the same height and padding, no space above. On touch everything is drawn. The name is in the
+  items' own font at 0.85 of their size (the ratio in the model), medium weight, quiet; the Mono capitals are
+  gone.
+- No new markup and no new class: `sp-section-head`, `sp-section-toggle`, `sp-section-action` as before. A plugin
+  gets it by vendoring this version. `--sp-section-gap`, `--sp-section-chevron-rest` and `--sp-section-font-size`
+  turn it.
+- Under any other theme the heading is unchanged (Bulwark's stock one).
+- The test checks the header at rest, under the pointer, with keyboard focus, a click in the row's padding, a
+  click on its button, and its box against an item's.
+
+Why: Cameron, 2026-12-03, with the CRM's side panel as the model: "This should become the standard panel section
+style. All section headers should have an equal gap/pad/margin that is no different to a regular menu item." The
+same header is in the theme (Soluma Sunrise 1.10.0) for Bulwark's own side panes.
+
 ## 1.4.0 (2026-12-03)
 
 - **Alert.** `sp-alert` is the Alert of the Soluma design kit (`.s-alert`), rule for rule: a rounded card with a

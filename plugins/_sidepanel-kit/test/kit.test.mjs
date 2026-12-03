@@ -119,9 +119,67 @@ for (const combo of COMBOS) {
   if (theme === 'soluma-sunrise') {
     const card = await T('card');
     const lit = await page.evaluate(() => { const cs = getComputedStyle(document.querySelector('[data-demo="selected"]')); const t = getComputedStyle(document.querySelector('.sp-section-title')); return { bg: cs.backgroundColor, image: cs.backgroundImage, size: cs.backgroundSize, pos: cs.backgroundPosition, repeat: cs.backgroundRepeat, edge: cs.borderInlineStartColor, shadow: cs.boxShadow, color: cs.color, weight: cs.fontWeight, title: { size: t.fontSize, weight: t.fontWeight, transform: t.textTransform, spacing: t.letterSpacing, color: t.color, font: t.fontFamily.slice(0, 12) } }; });
-    check(`${combo}: recognised as Soluma Sunrise: the selected row is lit (the card colour) with the Sunrise as a 3 px start edge and a hairline, the name in medium weight; titles are Mono eyebrows`,
-      skinOn === 'soluma-sunrise' && lit.bg === card && /linear-gradient\(0deg, rgb\(240, 61, 110\) 0%/.test(lit.image) && lit.size === '3px 100%' && lit.pos === '0% 0%' && lit.repeat === 'no-repeat' && lit.edge === 'rgba(0, 0, 0, 0)' && lit.shadow.includes('0px 0px 0px 1px') && !lit.shadow.includes('inset') && lit.color === c.fg && lit.weight === '500'
-      && lit.title.size === '11px' && lit.title.weight === '500' && lit.title.transform === 'uppercase' && lit.title.spacing === '0.88px' && lit.title.color === c.quiet && /Geist Mono/.test(lit.title.font), { skinOn, lit, card });
+    check(`${combo}: recognised as Soluma Sunrise: the selected row is lit (the card colour) with the Sunrise as a 3 px start edge and a hairline, the name in medium weight`,
+      skinOn === 'soluma-sunrise' && lit.bg === card && /linear-gradient\(0deg, rgb\(240, 61, 110\) 0%/.test(lit.image) && lit.size === '3px 100%' && lit.pos === '0% 0%' && lit.repeat === 'no-repeat' && lit.edge === 'rgba(0, 0, 0, 0)' && lit.shadow.includes('0px 0px 0px 1px') && !lit.shadow.includes('inset') && lit.color === c.fg && lit.weight === '500', { skinOn, lit, card });
+    // The section header, Soluma's standard: quiet at rest, an item's box, the whole row folds, its buttons keep their own click.
+    const head = () => page.evaluate(() => {
+      const s = document.querySelector('.sp-section[data-sp-section="states"]');
+      const h = s.querySelector('.sp-section-head'); const t = h.querySelector('.sp-section-toggle'); const title = h.querySelector('.sp-section-title'); const act = h.querySelector('.sp-section-action');
+      const open = t.getAttribute('aria-expanded') === 'true';
+      const chev = t.querySelector(open ? '.sp-chevron-open' : '.sp-chevron-closed');
+      const item = s.querySelector('[data-demo="rest"]'); const ic = getComputedStyle(item.querySelector('.sp-item-label')); const next = document.querySelector('.sp-section[data-sp-section="people"] .sp-section-head');
+      const r = (el) => el.getBoundingClientRect(); const tc = getComputedStyle(title); const ring = getComputedStyle(t, '::after');
+      return { open, h: r(h).height, x: Math.round(r(title).left - r(h).left), bg: getComputedStyle(h).backgroundColor,
+        itemH: open ? r(item).height : null, itemX: open ? Math.round(r(item.querySelector('.sp-item-label')).left - r(item).left) : null, gapBelow: open ? r(item).top - r(h).bottom : null,
+        gapAbove: Math.round(r(next).top - r(next.parentElement.previousElementSibling).bottom), nextH: r(next).height,
+        chev: getComputedStyle(chev).opacity, chevW: getComputedStyle(chev).width, chevAfter: r(chev).left >= r(title).right && r(chev).left - r(title).right <= 6,
+        act: getComputedStyle(act).opacity, actAtEnd: Math.round(r(h).right - r(act).right), actOver: document.elementFromPoint(r(act).left + r(act).width / 2, r(act).top + r(act).height / 2)?.closest('button') === act,
+        title: { size: tc.fontSize, ratio: +(parseFloat(tc.fontSize) / parseFloat(ic.fontSize)).toFixed(3), sameFont: tc.fontFamily === ic.fontFamily, weight: tc.fontWeight, transform: tc.textTransform, spacing: tc.letterSpacing, color: tc.color, mono: /Mono/.test(tc.fontFamily) },
+        focusOn: document.activeElement === t && t.matches(':focus-visible'), ring: { style: ring.outlineStyle, width: ring.outlineWidth, color: ring.outlineColor, offset: ring.outlineOffset }, own: getComputedStyle(t).outlineStyle };
+    });
+    await page.mouse.move(900, 600);
+    await still(page);
+    const hRest = await head();
+    check(`${combo}: under Soluma Sunrise a section header at rest is quiet: the name in sentence case, in the items' font at 0.85 of their size, medium, the quiet colour, no chevron, no button, no fill`,
+      hRest.open && hRest.title.ratio === 0.85 && hRest.title.sameFont && hRest.title.weight === '500' && hRest.title.transform === 'none' && ['normal', '0px'].includes(hRest.title.spacing) && hRest.title.color === c.quiet && !hRest.title.mono && hRest.chev === '0' && hRest.act === '0' && hRest.bg === 'rgba(0, 0, 0, 0)', hRest);
+    check(`${combo}: and its box is an item's: the same height, the name where an item's name starts, nothing between the header and its first row, nothing above the next header`,
+      hRest.h === hRest.itemH && hRest.nextH === hRest.itemH && hRest.x === hRest.itemX && hRest.gapBelow === 0 && hRest.gapAbove === 0, hRest);
+    const headBox = await page.locator('.sp-section[data-sp-section="states"] .sp-section-head').boundingBox();
+    await page.mouse.move(headBox.x + 4, headBox.y + headBox.height / 2);
+    await still(page);
+    const hOver = await head();
+    check(`${combo}: under the pointer the header takes an item's hover fill, the name turns to ink, a 12 px chevron stands after the name and the button at the end of the row`,
+      hOver.bg === c.accent && hOver.title.color === c.fg && hOver.chev === '1' && hOver.chevW === '12px' && hOver.chevAfter && hOver.act === '1' && hOver.actAtEnd === 8 && hOver.actOver, hOver);
+    // A click in the row's padding, away from the name and the button, folds the section; a second one opens it.
+    await page.mouse.click(headBox.x + 4, headBox.y + headBox.height - 2);
+    const hFolded = await head();
+    await page.mouse.move(900, 600);
+    await still(page);
+    const hFoldedRest = await head();
+    await page.mouse.click(headBox.x + headBox.width - 6, headBox.y + 2);
+    const hOpened = await head();
+    check(`${combo}: a click anywhere on the header row folds the section and opens it again (the start padding, the end corner); folded and at rest it shows no chevron`,
+      !hFolded.open && !hFoldedRest.open && hFoldedRest.chev === '0' && hOpened.open, { hFolded: hFolded.open, hFoldedRest: hFoldedRest.chev, hOpened: hOpened.open });
+    let added = 0;
+    await page.exposeFunction('spDemoAdded', () => { added += 1; });
+    await page.evaluate(() => document.querySelector('.sp-section[data-sp-section="states"] .sp-section-action').addEventListener('click', () => window.spDemoAdded()));
+    await page.click('.sp-section[data-sp-section="states"] .sp-section-action');
+    const hAfterAction = await head();
+    check(`${combo}: a click on the header's own button does that button's thing and does not fold the section`, added === 1 && hAfterAction.open, { added, open: hAfterAction.open });
+    await page.mouse.move(900, 600);
+    await page.keyboard.press('Shift+Tab'); // from the button back to the toggle, by keyboard
+    await still(page);
+    const hFocus = await head();
+    check(`${combo}: with keyboard focus the header shows the same (fill, chevron, button) and the outline runs around the whole row, inside it`,
+      hFocus.focusOn && hFocus.bg === c.accent && hFocus.chev === '1' && hFocus.act === '1' && hFocus.own === 'none' && hFocus.ring.style === 'solid' && hFocus.ring.width === '2px' && hFocus.ring.color === c.ring && hFocus.ring.offset === '-2px', hFocus);
+    await page.screenshot({ path: path.join(out, `section-header-${theme}-skin-${mode}-focus.png`) });
+    await page.evaluate(() => document.activeElement.blur());
+    await page.mouse.move(headBox.x + 40, headBox.y + headBox.height / 2);
+    await still(page);
+    await page.screenshot({ path: path.join(out, `section-header-${theme}-skin-${mode}-hover.png`) });
+    await page.mouse.move(900, 600);
+    await still(page);
+    await page.screenshot({ path: path.join(out, `section-header-${theme}-skin-${mode}-rest.png`) });
     await page.hover('[data-demo="rest"]');
     await still(page);
     const skinHover = await style(page, '[data-demo="rest"]', ['background-color']);

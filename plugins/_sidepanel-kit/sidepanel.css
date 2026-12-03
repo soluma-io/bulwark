@@ -1,4 +1,4 @@
-/* Side panel kit 1.4.0 for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
+/* Side panel kit 1.5.0 for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
    SPDX-License-Identifier: AGPL-3.0-only
 
    A plugin's own side panel, drawn inside its sandboxed frame so that it reads as one of
@@ -1024,15 +1024,126 @@
   --sp-skin-step: linear-gradient(90deg, #FF6A45, #FFA640);
   --sp-skin-mono: "Geist Mono", "Geist Mono Fallback", "GeistMono Nerd Font", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
-/* Section names are eyebrows: Mono, 11 px, 500, tracked out, capitals, quiet. */
-[data-sp-skin="soluma-sunrise"] .sp-section-head:not(.sp-sub) .sp-section-title {
-  font-family: var(--sp-skin-mono);
-  font-size: 0.6875rem;
-  line-height: 1rem;
+/* == The section header, Soluma's standard (kit 1.5.0; themes/soluma-sunrise 1.10.0, "Section
+   headers: one standard") ==
+   A header is a menu item that folds its section. At rest it is quiet: the name in sentence
+   case, no chevron, no buttons. Under the pointer or with keyboard focus the row takes an
+   item's hover fill, a 12 px chevron appears after the name and the header's buttons
+   (.sp-section-action) at the end. A click anywhere on the row folds or opens the section,
+   a click on one of its buttons does that button's thing: the toggle is stretched over the
+   row with an ::after box and the buttons are lifted above it. The toggle stays the one
+   control, with aria-expanded; the icons are only not drawn at rest, they stay in the tab
+   order (keyboard focus draws them; the focus a mouse click leaves does not). The row's box is an item's: same height, same padding, the name on the line of
+   the items' icons, no space of its own above. Without hover (touch) everything is drawn.
+   The markup does not change: .sp-section-head > .sp-section-toggle + .sp-section-action.
+
+   --sp-section-gap           space above a header (0: exactly an item's box);
+   --sp-section-chevron-rest  opacity of a folded section's chevron at rest (0: none);
+   --sp-section-font-size     the name's size: an item's 14 px times 0.85, the ratio of the
+                              section name to an item's in the model (the CRM's panel). The
+                              name is set in the items' own font. */
+[data-sp-skin="soluma-sunrise"] {
+  --sp-section-gap: 0px;
+  --sp-section-chevron-rest: 0;
+  --sp-section-font-size: calc(0.875rem * 0.85);
+}
+[data-sp-skin="soluma-sunrise"] .sp-section-head,
+[data-sp-skin="soluma-sunrise"] .sp-section-head.sp-sub,
+[data-sp-skin="soluma-sunrise"] .sp-section:first-child > .sp-section-head,
+[data-sp-skin="soluma-sunrise"] .sp-section-head.sp-first {
+  position: relative;
+  gap: 0.25rem;
+  box-sizing: border-box;
+  min-height: max(2rem, var(--sp-row-min-h));
+  margin-block: var(--sp-section-gap) 0;
+  padding: 0;
+  padding-inline-end: 0.5rem;
+  border-radius: 0;
+}
+[data-sp-skin="soluma-sunrise"] .sp-section-head:is(:hover, :has(:focus-visible)) {
+  background-color: var(--sp-accent);
+}
+[data-sp-skin="soluma-sunrise"] .sp-section-toggle {
+  position: static;
+  align-self: stretch;
+  gap: 0.25rem;
+  padding-block: var(--sp-row-py);
+  padding-inline-start: 30px;
+  border-radius: 0;
+  user-select: none;
+}
+[data-sp-skin="soluma-sunrise"] .sp-section-toggle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+[data-sp-skin="soluma-sunrise"] .sp-section-toggle:focus-visible {
+  outline: none;
+}
+[data-sp-skin="soluma-sunrise"] .sp-section-toggle:focus-visible::after {
+  outline: 2px solid var(--sp-ring);
+  outline-offset: -2px;
+}
+[data-sp-skin="soluma-sunrise"] .sp-section-head .sp-section-title,
+[data-sp-skin="soluma-sunrise"] .sp-section-head.sp-sub .sp-section-title {
+  margin-inline-start: 0;
+  font-family: inherit;
+  font-size: var(--sp-section-font-size);
+  line-height: 1.25rem;
   font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--sp-quiet);
+  transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-sp-skin="soluma-sunrise"] .sp-section-head:is(:hover, :has(:focus-visible)) .sp-section-title {
+  color: var(--sp-fg);
+}
+[data-sp-skin="soluma-sunrise"] .sp-section-toggle > .sp-chevron {
+  order: 1;
+  width: 0.75rem;
+  height: 0.75rem;
+  opacity: 0;
+  transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-sp-skin="soluma-sunrise"] .sp-section-toggle > .sp-chevron-closed {
+  opacity: var(--sp-section-chevron-rest);
+}
+[data-sp-skin="soluma-sunrise"] .sp-section-toggle > .sp-section-status {
+  order: 2;
+  margin-inline-start: 0.25rem;
+}
+[data-sp-skin="soluma-sunrise"] .sp-section-head:is(:hover, :has(:focus-visible)) .sp-chevron {
+  opacity: 1;
+}
+[data-sp-skin="soluma-sunrise"] .sp-section-head > :not(.sp-section-toggle) {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  margin-block: 0;
+  opacity: 0;
+  transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-sp-skin="soluma-sunrise"] .sp-section-head:is(:hover, :has(:focus-visible)) > :not(.sp-section-toggle) {
+  opacity: 1;
+}
+@media (hover: none), (pointer: coarse) {
+  [data-sp-skin="soluma-sunrise"] .sp-section-toggle > .sp-chevron,
+  [data-sp-skin="soluma-sunrise"] .sp-section-head > :not(.sp-section-toggle) {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-sp-skin="soluma-sunrise"] .sp-section-title,
+  [data-sp-skin="soluma-sunrise"] .sp-section-toggle > .sp-chevron,
+  [data-sp-skin="soluma-sunrise"] .sp-section-head > :not(.sp-section-toggle) {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  [data-sp-skin="soluma-sunrise"] .sp-section-toggle:focus-visible::after {
+    outline-color: Highlight;
+  }
 }
 /* Rows are 32 px as Contacts' (min-h-8). Hover is a step down; the selected row is lit,
    with the Sunrise along its start edge (a 3 px stripe over the clear 2 px border, so names

@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.10.0 (2026-12-03)
+
+- Section headers in every side pane follow one standard (Folders, Tags, a plugin's section, My
+  calendars, Address books, Groups, Categories, Favorites and the rest). At rest a header is quiet:
+  its name in sentence case, no chevron, no gear. Under the pointer or with keyboard focus the row
+  takes a menu item's hover fill, a small chevron appears after the name and the section's own
+  buttons (gear, add) at the end of the row.
+- A click anywhere on the header row folds or opens the section. A click on the gear or the add
+  button does what that button does.
+- A header's box is a menu item's: the same height and padding, the name on the line of the items'
+  icons, and no extra space above it.
+- The name is set in the menu items' own font, at 0.85 of their size (11.9 px beside 14 px, the ratio
+  in the model), medium weight, quiet, no capitals and no tracking.
+- On a touch screen, where nothing hovers, the chevron and the buttons are always drawn.
+- The Mono capitals for section names are gone from the side panes. Settings' group names (Mail,
+  Apps) take the same name style and box.
+- Four values in skin.css turn it: `--sol-section-gap`, `--sol-section-chevron-rest` (a folded
+  section's chevron at rest), `--sol-section-indent`, `--sol-section-font-size`.
+
+Why: Cameron, 2026-12-03, with the CRM's side panel as the model: "This should become the standard
+panel section style. All section headers should have an equal gap/pad/margin that is no different
+to a regular menu item." And: "the same font size from the ref image but [...] the same font as the
+menu items."
+
 ## 1.9.0 (2026-12-03)
 
 - The sign-in page is drawn like the rest: a flat ground instead of the grey wash, the form on a card
