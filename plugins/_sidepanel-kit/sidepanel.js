@@ -1,10 +1,13 @@
-// Side panel kit 1.1.0 for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
+// Side panel kit 1.2.0 for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The behaviour that goes with sidepanel.css, with no dependency and no framework:
 //   panelStore(api, name)   the panel's width and folded sections, kept per plugin (api.storage)
 //   attachResize(handle, …) Bulwark's resize handle: drag, arrow keys, double-click to reset
 //   attachMenu(button, menu) the header's "+" and its menu, as Contacts has
+//   watchPhone(view, fn)    Bulwark's phone width, watched
+//   attachListDetail(root)  on a phone, a panel that is the content: list, then detail, with back
+//   attachDrawer(panel)     on a phone, a panel of filters: a flyout, as Bulwark's sidebars are
 //   mountPanel(root, …)     both of the above for a panel written as plain HTML
 //   chevrons()              the two chevron glyphs of a section heading
 // A plugin drawn with React uses panelStore and attachResize and keeps its own state; one
@@ -22,7 +25,7 @@ export const WIDTH_MAX = 400;
 export const WIDTH_DEFAULT = 256;
 /** One arrow key press (resize-handle.tsx:35). */
 export const KEYBOARD_STEP = 10;
-export const KIT_VERSION = '1.1.0';
+export const KIT_VERSION = '1.2.0';
 
 const WIDTH_KEY = 'width';
 const FOLDED_KEY = 'folded';
@@ -250,6 +253,143 @@ export function attachMenu(button, menu) {
   };
 }
 
+/** Below this width Bulwark is in its phone layout (hooks/use-media-query.ts:26). */
+export const PHONE_BELOW = 600;
+
+/** Calls fn(true or false) now and whenever the frame crosses Bulwark's phone width. Returns a function that stops it. */
+export function watchPhone(view, fn) {
+  const query = view.matchMedia(`(width < ${PHONE_BELOW}px)`);
+  const tell = () => fn(query.matches);
+  query.addEventListener('change', tell);
+  tell();
+  return () => query.removeEventListener('change', tell);
+}
+
+/**
+ * List, then detail, for a panel that is the content, on a phone (.sp-stack on `root`).
+ * show(true) when an item opens: the list's scroll place is kept. show(false) when it closes:
+ * the list is back where it was. `scroller()` gives the element of the list that scrolls.
+ * Returns { show(detail), shown() }.
+ *
+ * The browser's and the system's back: do NOT use history.pushState in a plugin frame. In
+ * Bulwark 1.22.1 the frame is removed when its own history goes back (seen in the lab; the
+ * host drops a frame that loads a second time, lib/plugin-sandbox/host-bridge.ts:451-462).
+ * Go through the host instead: on a phone, when an item opens, call
+ * api.ui.openPage(pageId, itemPath), which adds a step to the webmail's own history and hands
+ * the page its `path`. Bulwark starts the page's frame again when the address changes (seen in
+ * the lab), so keep the list's scroll place in sessionStorage and put it back when the page
+ * starts on the list. The arrow in the detail's header closes the item in the frame.
+ */
+export function attachListDetail(root, { scroller } = {}) {
+  let kept = 0;
+  let shown = root.dataset.detail === 'true';
+  return {
+    show(detail) {
+      if (detail === shown) return;
+      shown = detail;
+      if (detail) {
+        kept = scroller?.()?.scrollTop ?? 0;
+        root.dataset.detail = 'true';
+      } else {
+        root.dataset.detail = 'false';
+        const el = scroller?.();
+        if (el) el.scrollTop = kept;
+      }
+    },
+    shown: () => shown,
+  };
+}
+
+const FOCUSABLE = 'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Makes the panel Bulwark's flyout (components/layout/edge-drawer.tsx, hooks/use-edge-drawer.ts):
+ * off the start edge until opened, then over the page with the page dimmed behind it. The
+ * focus goes to the current row, else the first control; Tab stays inside; Escape, a click
+ * on the dimmed page and a swipe towards the start edge close it; closing gives the focus
+ * back to what opened it. Closed, it is inert. (The swipe is not Bulwark's: Cameron asked
+ * for it.) `onChange(open)` is told of every change. The plugin closes it when a row is
+ * chosen. Returns { open(), close(), isOpen(), detach() }.
+ */
+export function attachDrawer(panel, { onChange } = {}) {
+  const doc = panel.ownerDocument;
+  let opener = null;
+  let scrim = null;
+  let touch = null;
+  const isOpen = () => panel.dataset.open === 'true';
+  const visible = () => [...panel.querySelectorAll(FOCUSABLE)].filter((el) => el.getClientRects().length > 0);
+  // Off the page at once: becoming a drawer is not a slide.
+  panel.style.transition = 'none';
+  panel.classList.add('sp-drawer');
+  panel.dataset.open = 'false';
+  panel.inert = true;
+  void panel.offsetWidth;
+  panel.style.transition = '';
+
+  const close = () => {
+    if (!isOpen()) return;
+    panel.dataset.open = 'false';
+    panel.inert = true;
+    scrim?.remove();
+    scrim = null;
+    const active = doc.activeElement;
+    // A choice that moved the focus on (to the message box) keeps it there.
+    if (!active || active === doc.body || panel.contains(active)) { if (opener?.isConnected) opener.focus(); }
+    opener = null;
+    onChange?.(false);
+  };
+  const open = () => {
+    if (isOpen()) return;
+    const active = doc.activeElement;
+    opener = active && active !== doc.body && !panel.contains(active) ? active : null;
+    scrim = doc.createElement('div');
+    scrim.className = 'sp-scrim';
+    scrim.setAttribute('aria-hidden', 'true');
+    scrim.addEventListener('click', close);
+    panel.before(scrim);
+    panel.inert = false;
+    panel.dataset.open = 'true';
+    const current = panel.querySelector('[aria-current="true"]:not(:disabled), [aria-current="page"]:not(:disabled)');
+    (current && current.getClientRects().length ? current : visible()[0])?.focus();
+    onChange?.(true);
+  };
+  const onKey = (e) => {
+    if (!isOpen()) return;
+    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key !== 'Tab') return;
+    const list = visible();
+    if (!list.length) return;
+    const first = list[0];
+    const last = list[list.length - 1];
+    if (e.shiftKey && (doc.activeElement === first || !panel.contains(doc.activeElement))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && doc.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
+  const onTouchStart = (e) => { const t = e.touches[0]; touch = t ? { x: t.clientX, y: t.clientY } : null; };
+  const onTouchEnd = (e) => {
+    const t = e.changedTouches[0];
+    if (!touch || !t || !isOpen()) return;
+    const rtl = doc.defaultView.getComputedStyle(panel).direction === 'rtl';
+    const dx = (t.clientX - touch.x) * (rtl ? -1 : 1);
+    if (dx < -60 && Math.abs(t.clientY - touch.y) < 40) close();
+    touch = null;
+  };
+  panel.addEventListener('keydown', onKey);
+  panel.addEventListener('touchstart', onTouchStart, { passive: true });
+  panel.addEventListener('touchend', onTouchEnd, { passive: true });
+  return {
+    open, close, isOpen,
+    detach() {
+      close();
+      panel.removeEventListener('keydown', onKey);
+      panel.removeEventListener('touchstart', onTouchStart);
+      panel.removeEventListener('touchend', onTouchEnd);
+      panel.classList.remove('sp-drawer');
+      delete panel.dataset.open;
+      panel.inert = false;
+    },
+  };
+}
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Tabler's chevron-down and chevron-right (MIT), the glyphs Bulwark's headings use. */
 export const CHEVRON_DOWN = 'M6 9l6 6l6 -6';
@@ -345,10 +485,26 @@ export async function mountPanel(root, { api, name = 'main', label, min = WIDTH_
       maxFor: () => root.getBoundingClientRect().width - minContent,
     }));
   }
+  // On a phone the panel is a flyout, opened by the menu button of the plugin's first row.
+  let drawer = null;
+  const toggle = root.querySelector('[data-sp-drawer-open]');
+  const openDrawer = () => drawer?.open();
+  const onPick = (e) => { if (drawer && e.target.closest('.sp-item')) drawer.close(); };
+  if (toggle) {
+    toggle.addEventListener('click', openDrawer);
+    panel.addEventListener('click', onPick);
+    offs.push(() => { toggle.removeEventListener('click', openDrawer); panel.removeEventListener('click', onPick); });
+    offs.push(watchPhone(root.ownerDocument.defaultView, (phone) => {
+      if (phone && !drawer) drawer = attachDrawer(panel);
+      else if (!phone && drawer) { drawer.detach(); drawer = null; }
+    }));
+    offs.push(() => { drawer?.detach(); drawer = null; });
+  }
   return {
     width: () => width,
     setWidth: (px) => { show(clampWidth(px, { min, max, fallback })); return store.saveWidth(width); },
     folded: () => new Set(folded),
+    drawer: () => drawer,
     destroy: () => { for (const off of offs) off(); },
   };
 }

@@ -1,4 +1,4 @@
-/* Side panel kit 1.1.0 for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
+/* Side panel kit 1.2.0 for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
    SPDX-License-Identifier: AGPL-3.0-only
 
    A plugin's own side panel, drawn inside its sandboxed frame so that it reads as one of
@@ -632,6 +632,138 @@
   outline-offset: 2px;
 }
 
+/* == Phones: by what the panel holds ==
+   Below Bulwark's phone width (PHONE_BELOW = 600 px, hooks/use-media-query.ts:26) a panel
+   is not beside the page (Cameron, 2026-12-01):
+   - A panel that is the content (a chat's rooms, documents, bookings) is list, then detail:
+     .sp-stack on the root. The list fills the frame; choosing an item shows the detail
+     alone, with a back arrow (.sp-back) at the start of its header; back returns to the
+     list where it was (sidepanel.js attachListDetail, which also says how the browser's
+     back is done: through the host's api.ui.openPage, never the frame's own history). The panel's own header is not drawn: Bulwark's bar above the frame
+     already names the plugin. The search and "+" share the first row (.sp-bar).
+   - A panel of filters (folders, address books) is a flyout, as Bulwark's are: .sp-drawer,
+     further down. */
+.sp-back {
+  display: none;
+}
+@media (width < 600px) {
+  .sp-stack > .sp-panel {
+    flex: 1 1 auto;
+    width: 100%;
+    border-inline-end: 0;
+  }
+  .sp-stack > .sp-panel > .sp-head,
+  .sp-stack > .sp-handle {
+    display: none;
+  }
+  .sp-stack[data-detail="true"] > .sp-panel,
+  .sp-stack:not([data-detail="true"]) > .sp-detail {
+    display: none;
+  }
+  .sp-stack .sp-back {
+    display: inline-flex;
+  }
+}
+
+/* == Phones: the panel as a flyout ==
+   For a panel of filters. Below Bulwark's phone width a view's sidebar opens over the page
+   from the start edge, as Contacts'
+   categories do (components/contacts/contacts-app.tsx:1472-1481, components/layout/
+   edge-drawer.tsx). Bulwark 1.22.1 has no way for a plugin page to hand its panel to the
+   host, so the kit draws the same flyout inside the frame: sidepanel.js puts .sp-drawer on
+   the panel there and opens it from a menu button at the start of the plugin's first row.
+
+   The first row (.sp-bar, also the list's first row in .sp-stack): Contacts' toolbar row, "border-b border-border bg-background" around
+   "px-3 h-14 flex items-center" with "gap-1" (components/contacts/contact-list.tsx:411-413):
+   the menu button, then the search. The button is Bulwark's toolbar button, 32 px, quiet,
+   the accent on hover (h-8 w-8, text-muted-foreground, hover:bg-accent hover:text-foreground). */
+.sp-bar {
+  display: none;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+  height: 3.5rem;
+  padding-inline: 0.75rem;
+  border-bottom: 1px solid var(--sp-border);
+  background: var(--color-background, #ffffff);
+}
+.sp-bar-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--sp-quiet);
+  cursor: pointer;
+  transition: background-color 200ms cubic-bezier(0.4, 0, 0.2, 1), color 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sp-bar-button:hover {
+  background: var(--sp-accent);
+  color: var(--sp-fg);
+}
+.sp-bar-button:focus-visible {
+  outline: 2px solid var(--sp-ring);
+  outline-offset: 2px;
+}
+.sp-bar-button > svg {
+  width: 1rem;
+  height: 1rem;
+}
+.sp-bar-search {
+  flex: 1;
+  min-width: 0;
+}
+/* The flyout: "z-50 w-72 max-w-[85%] flex flex-col", "fixed start-0 ... bottom-0",
+   "transform duration-300 ease-in-out"; open "shadow-xl transition-transform", closed
+   "invisible -translate-x-full rtl:translate-x-full transition-[transform,visibility]"
+   (edge-drawer.tsx:63-71), on the page's background with an end border (contacts-app.tsx:
+   1478). Closed, it is out of reach (inert, set by sidepanel.js). The shadow is Tailwind's
+   shadow-xl. Inside a frame it covers the frame, not Bulwark's own bar above it. */
+.sp-panel.sp-drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  inset-inline-start: 0;
+  z-index: 50;
+  width: 18rem;
+  max-width: 85%;
+  height: auto;
+  background: var(--color-background, #ffffff);
+  visibility: hidden;
+  transform: translateX(-100%);
+  transition: transform 300ms cubic-bezier(0.4, 0, 0.2, 1), visibility 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sp-panel.sp-drawer:dir(rtl) {
+  transform: translateX(100%);
+}
+.sp-panel.sp-drawer[data-open="true"] {
+  visibility: visible;
+  transform: none;
+  transition: transform 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+}
+.sp-drawer + .sp-handle {
+  display: none;
+}
+/* The dimmed page behind it: "inset-0 bg-black/50 z-40" (edge-drawer.tsx:25). A click closes. */
+.sp-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(0 0 0 / 0.5);
+}
+@media (width < 600px) {
+  .sp-bar {
+    display: flex;
+  }
+}
+
 /* == Other buttons in the panel ==
    Any control of the panel that is not a row gets Bulwark's outline (accessibility.css:
    126-128), 2 px outside. */
@@ -671,7 +803,9 @@
   .sp-item,
   .sp-handle,
   .sp-section-head,
-  .sp-section-action {
+  .sp-section-action,
+  .sp-panel.sp-drawer,
+  .sp-panel.sp-drawer[data-open="true"] {
     transition: none;
   }
 }

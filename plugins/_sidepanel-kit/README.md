@@ -3,7 +3,7 @@
 What a Soluma plugin for [Bulwark Webmail](https://bulwarkmail.org) draws its own side panel with, so that the
 panel reads as one of Bulwark's in any theme: the Mail sidebar's section headings that fold, its row states and
 its resize handle, with Contacts' "+" menu in the header. Plain CSS and one small JavaScript module, no dependency,
-no build step. Version 1.1.0, written
+no build step. Version 1.2.0, written
 against Bulwark 1.22.1. Not made by or affiliated with Bulwark.
 
 A plugin's interface runs in a sandboxed frame. Bulwark's classes and a theme's component rules (its skin) stop at
@@ -14,7 +14,7 @@ with Bulwark's default as its fallback. It holds no colour of its own.
 | File | What |
 |---|---|
 | `sidepanel.css` | the panel, its header, section headings, rows and their states, the handle; each rule names the Bulwark source it mirrors |
-| `sidepanel.js` | `panelStore` (width and folded sections kept with `api.storage`), `attachResize` (drag, arrow keys, double-click), `attachMenu` (the header's "+" and its menu), `mountPanel` (all of it, for plain HTML), `chevrons` |
+| `sidepanel.js` | `panelStore` (width and folded sections kept with `api.storage`), `attachResize` (drag, arrow keys, double-click), `attachMenu` (the header's "+" and its menu), `attachListDetail` and `attachDrawer` (phones), `mountPanel` (for plain HTML), `chevrons` |
 | `theme-tokens.json` | the variables Bulwark hands a frame (`lib/plugin-sandbox/host-theme.ts`) |
 | `demo/` | a page that stands in for a frame, with themes captured from a running Bulwark (`demo/themes.json`) |
 | `test/` | `kit.test.mjs` (the demo under each theme, light and dark) and `capture-themes.mjs` (makes `demo/themes.json`) |
@@ -83,6 +83,9 @@ and `attachResize(handle, { getWidth, setWidth, onEnd })`; the Chat plugin does 
 | `sp-count`, `sp-dot`, `sp-badge` | an unread count (a plain number), the dot, a filled mark (a mention) |
 | `sp-empty` | the "nothing here" line |
 | `sp-handle` | the resize handle, placed right after the panel |
+| `sp-stack`, `sp-detail`, `sp-back` | phones, a panel that is the content: on the root, on the content pane, and the back arrow at the start of the content's header |
+| `sp-bar`, `sp-bar-button`, `sp-bar-search` | phones: the first row (the search and "+", or a menu button and the search) |
+| `sp-drawer`, `sp-scrim` | phones, a panel of filters: the flyout and the dimmed page (set by `attachDrawer`) |
 
 Kept state: `api.storage` keys `sidepanel:<name>:width` (a number) and `sidepanel:<name>:folded` (a list of
 section ids). Bulwark keeps plugin storage per plugin and per account in the browser, as it keeps its own
@@ -97,6 +100,22 @@ after its mark; the header has one button, "+", with a menu (more needs a very g
 sit at the foot, above the footer, never between the header and the list. A fourth: "open in the full app" is in the
 footer for the app (its home) and at the end of the content pane's header for the item on screen (a deep link),
 never in the panel's header and never in the "+" menu, which is for making things.
+
+## Phones
+
+Below Bulwark's phone width (600 px) a panel is not beside the page. Which pattern depends on what it holds:
+
+- **The panel is the content** (rooms, documents, bookings): list, then detail. Put `sp-stack` on the root and
+  `sp-detail` on the content pane, a `sp-back` button at the start of the content's header, and call
+  `attachListDetail(root, { scroller })`: `show(true)` when an item opens, `show(false)` when it closes; the
+  list keeps its scroll place. The panel's own header is not drawn on a phone (Bulwark's bar names the plugin);
+  put the search and "+" in a `sp-bar` row. For the browser's back do not use the frame's history (Bulwark
+  removes a frame whose history goes back): call `api.ui.openPage(pageId, itemPath)` when an item opens on a
+  phone and follow the page's `path`. Bulwark starts the page's frame again when the address changes, so keep
+  the list's scroll place in `sessionStorage` (Chat's `src/ui.js` shows how).
+- **The panel is filters** (folders, address books): a flyout as Bulwark's own. Give the first row a button with
+  `data-sp-drawer-open`; `mountPanel` does the rest (or `attachDrawer(panel)` yourself, and close it when a row
+  is chosen).
 
 ## What the kit cannot do
 
@@ -118,4 +137,4 @@ The test reads the stylesheet (no colour outside a `var()` fallback, no variable
 drives the demo under Soluma Sunrise, Nord, Catppuccin and Bulwark's default, light and dark: every state's
 computed colours against the theme's variables, the accordion, the handle (drag, limits, arrow keys,
 double-click), the header's menu, a notice at the foot, the kept state over a reload, a theme change under the page, right-to-left, touch rows and a
-narrow frame. `demo/themes.json` was read from Bulwark 1.22.1 in a lab with `test/capture-themes.mjs`.
+narrow frame, and both phone patterns at 390 px. `demo/themes.json` was read from Bulwark 1.22.1 in a lab with `test/capture-themes.mjs`.

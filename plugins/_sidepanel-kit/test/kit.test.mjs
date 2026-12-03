@@ -34,7 +34,8 @@ const tokens = new Set(JSON.parse(fs.readFileSync(path.join(kit, 'theme-tokens.j
 const used = [...new Set([...css.matchAll(/var\((--(?!sp-)[a-z0-9-]+)/g)].map((m) => m[1]))];
 check('css: every theme variable it reads is one Bulwark hands to frames', used.length > 8 && used.every((v) => tokens.has(v)), used.filter((v) => !tokens.has(v)));
 // The menu's shadow is Tailwind's shadow-lg, black at 10%: a shadow, not a colour of the theme.
-const bare = css.replace(/box-shadow: 0 10px 15px -3px rgb\(0 0 0 \/ 0\.1\), 0 4px 6px -4px rgb\(0 0 0 \/ 0\.1\);/, '').replace(/var\(--(?!sp-)[a-z0-9-]+,\s*[^()]+\)/g, 'var()');
+// So are the flyout's shadow (shadow-xl) and the dimmed page behind it (black at 50%, Bulwark's bg-black/50).
+const bare = css.replace(/rgb\(0 0 0 \/ 0\.\d+\)/g, '').replace(/var\(--(?!sp-)[a-z0-9-]+,\s*[^()]+\)/g, 'var()');
 const literals = bare.match(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(|\boklch\(/g) || [];
 check('css: no colour of its own (only fallbacks inside var())', literals.length === 0, literals);
 const js = fs.readFileSync(path.join(kit, 'sidepanel.js'), 'utf8');
@@ -236,6 +237,76 @@ for (const combo of COMBOS) {
   await page.mouse.move(box2.x + 2, 400); await page.mouse.down(); await page.mouse.move(box2.x - 300, 400, { steps: 4 }); await page.mouse.up();
   const narrow = await page.evaluate(() => ({ width: Math.round(document.querySelector('.sp-panel').getBoundingClientRect().width), max: document.querySelector('.sp-handle').getAttribute('aria-valuemax') }));
   check('a narrow frame: the panel leaves the content its 320 px (620 px wide: at most 300)', narrow.width === 300 && narrow.max === '300', narrow);
+  await ctx.close();
+}
+
+// A phone (390 px wide): the panel is a flyout opened from the first row's menu button.
+for (const mode of ['light', 'dark']) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true });
+  const page = await ctx.newPage();
+  await page.goto(`${base}?theme=builtin-nord&mode=${mode}`);
+  await page.waitForSelector('html[data-ready="1"]');
+  const geo = () => page.evaluate(() => { const p = document.querySelector('.sp-panel'); const r = p.getBoundingClientRect(); const cs = getComputedStyle(p); const bar = document.querySelector('.sp-bar'); const b = bar.getBoundingClientRect(); return { drawer: p.classList.contains('sp-drawer'), open: p.dataset.open, inert: p.inert, left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), visibility: cs.visibility, position: cs.position, scrim: !!document.querySelector('.sp-scrim'), scrimBg: document.querySelector('.sp-scrim') ? getComputedStyle(document.querySelector('.sp-scrim')).backgroundColor : null, handle: getComputedStyle(document.querySelector('.sp-handle')).display, bar: getComputedStyle(bar).display, barHeight: Math.round(b.height), firstInBar: bar.firstElementChild.classList.contains('sp-bar-button'), searchInBar: !!bar.querySelector('.sp-bar-search'), focus: document.activeElement?.dataset.demo || document.activeElement?.className, wide: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 }; });
+  const closed = await geo();
+  check(`phone ${mode}: the panel is off the page and out of reach; the first row is 56 px with the menu button, then the search`, closed.drawer && closed.open === 'false' && closed.inert && closed.visibility === 'hidden' && closed.right <= 0 && !closed.scrim && closed.handle === 'none' && closed.bar === 'flex' && closed.barHeight === 56 && closed.firstInBar && closed.searchInBar && !closed.wide, closed);
+  await page.click('[data-sp-drawer-open]');
+  await page.waitForTimeout(450);
+  const opened = await geo();
+  check(`phone ${mode}: the menu button opens it as Bulwark's flyout: 288 px from the start edge over a dimmed page, the focus on the current row`, opened.open === 'true' && !opened.inert && opened.visibility === 'visible' && opened.left === 0 && opened.width === 288 && opened.position === 'fixed' && opened.scrim && opened.scrimBg === 'rgba(0, 0, 0, 0.5)' && opened.focus === 'selected', opened);
+  if (mode === 'light') await page.screenshot({ path: path.join(out, 'kit-phone-open.png') });
+  for (let i = 0; i < 30; i++) await page.keyboard.press('Tab');
+  const trapped = await page.evaluate(() => document.querySelector('.sp-panel').contains(document.activeElement));
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(450);
+  const escaped = await geo();
+  const backOnButton = await page.evaluate(() => document.activeElement.hasAttribute('data-sp-drawer-open'));
+  check(`phone ${mode}: Tab stays inside it; Escape closes it and gives the menu button the focus back`, trapped && escaped.open === 'false' && escaped.inert && !escaped.scrim && escaped.right <= 0 && backOnButton, { trapped, escaped, backOnButton });
+  await page.click('[data-sp-drawer-open]');
+  await page.waitForTimeout(350);
+  await page.mouse.click(360, 400);
+  await page.waitForTimeout(350);
+  const scrimClosed = (await geo()).open;
+  await page.click('[data-sp-drawer-open]');
+  await page.waitForTimeout(350);
+  await page.evaluate(() => { const p = document.querySelector('.sp-panel'); const t = (type, x) => p.dispatchEvent(new TouchEvent(type, { bubbles: true, touches: type === 'touchend' ? [] : [new Touch({ identifier: 1, target: p, clientX: x, clientY: 300 })], changedTouches: [new Touch({ identifier: 1, target: p, clientX: x, clientY: 300 })] })); t('touchstart', 220); t('touchend', 90); });
+  await page.waitForTimeout(350);
+  const swiped = (await geo()).open;
+  await page.click('[data-sp-drawer-open]');
+  await page.waitForTimeout(350);
+  await page.click('[data-demo="rest"]');
+  await page.waitForTimeout(350);
+  const chosen = await geo();
+  const picked = await page.evaluate(() => document.querySelector('[data-demo="rest"]').getAttribute('aria-current'));
+  check(`phone ${mode}: a click on the dimmed page, a swipe towards the edge and choosing a row each close it`, scrimClosed === 'false' && swiped === 'false' && chosen.open === 'false' && picked === 'page', { scrimClosed, swiped, chosen: chosen.open, picked });
+  await page.setViewportSize({ width: 900, height: 780 });
+  await page.waitForTimeout(300);
+  const wide = await geo();
+  check(`phone ${mode}: at 900 px the panel is beside the page again, with its handle and no first row`, !wide.drawer && wide.open === undefined && !wide.inert && wide.left === 0 && wide.width === 256 && wide.handle !== 'none' && wide.bar === 'none', wide);
+  await ctx.close();
+}
+
+// A phone, a panel that is the content (?stack=1): list, then detail, with back.
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 330 } });
+  const page = await ctx.newPage();
+  await page.goto(`${base}?theme=builtin-nord&mode=light&stack=1`);
+  await page.waitForSelector('html[data-ready="1"]');
+  const view = () => page.evaluate(() => { const shown = (el) => el.getClientRects().length > 0; const p = document.querySelector('.sp-panel'); const d = document.querySelector('.sp-detail'); return { list: shown(p), detail: shown(d), width: Math.round(p.getBoundingClientRect().width), head: shown(document.querySelector('.sp-head')), handle: shown(document.querySelector('.sp-handle')), back: shown(document.querySelector('.sp-back')), drawer: p.classList.contains('sp-drawer'), scroll: Math.round(document.querySelector('.sp-scroll').scrollTop), folded: [...document.querySelectorAll('.sp-section-toggle')].map((t) => t.getAttribute('aria-expanded')).join() }; });
+  await page.click('.sp-section[data-sp-section="empty"] .sp-section-toggle');
+  await page.evaluate(() => { document.querySelector('.sp-scroll').scrollTop = 40; });
+  const list = await view();
+  await page.click('[data-demo="unread"]');
+  const detail = await view();
+  await page.click('[data-demo="back"]');
+  await page.waitForTimeout(300);
+  const byArrow = await view();
+  const historyLength = await page.evaluate(() => history.length);
+  check('phone, list then detail: the list fills the frame with no header of its own and no handle; a row opens the detail alone with a back arrow', list.list && !list.detail && list.width === 390 && !list.head && !list.handle && !list.drawer && list.scroll === 40 && detail.detail && !detail.list && detail.back, { list, detail });
+  check('phone, list then detail: the arrow returns to the list at the same scroll place with the same sections folded, and the kit adds nothing to the history', byArrow.list && !byArrow.detail && byArrow.scroll === 40 && byArrow.folded === list.folded && /false/.test(list.folded) && historyLength === 2, { byArrow, historyLength });
+  await page.setViewportSize({ width: 900, height: 600 });
+  await page.waitForTimeout(200);
+  const wide = await view();
+  check('list then detail at 900 px: the panel and the detail side by side, the header back, no back arrow', wide.list && wide.detail && wide.head && wide.handle && !wide.back && wide.width === 256, wide);
   await ctx.close();
 }
 
