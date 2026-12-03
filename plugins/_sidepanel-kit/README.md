@@ -3,7 +3,7 @@
 What a Soluma plugin for [Bulwark Webmail](https://bulwarkmail.org) draws its own side panel with, so that the
 panel reads as one of Bulwark's in any theme: the Mail sidebar's section headings that fold, its row states and
 its resize handle, with Contacts' "+" menu in the header. Plain CSS and one small JavaScript module, no dependency,
-no build step. Version 1.3.1, written
+no build step. Version 1.4.0 (`CHANGELOG.md`), written
 against Bulwark 1.22.1. Not made by or affiliated with Bulwark.
 
 A plugin's interface runs in a sandboxed frame. Bulwark's classes and a theme's component rules (its skin) stop at
@@ -49,7 +49,7 @@ text) and write the panel with the kit's classes:
         </div>
       </div>
     </div>
-    <div class="sp-notices"><div class="sp-notice">…</div></div>
+    <div class="sp-notices"><div class="sp-alert sp-alert--compact" role="status">…</div></div>
     <div class="sp-foot">…</div>
   </aside>
   <div class="sp-handle"></div>
@@ -72,7 +72,10 @@ and `attachResize(handle, { getWidth, setWidth, onEnd })`; the Chat plugin does 
 | `sp-panel` | the panel; its width is `--sp-width` (set by the kit) |
 | `sp-head`, `sp-head-mark`, `sp-head-title`, `sp-head-action` | the 56 px header: the plugin's mark (20 px), its name, and its one button, "+" |
 | `sp-menu`, `sp-menu-item`, `sp-menu-separator` | the menu "+" opens (Bulwark's context menu, as Contacts has) |
-| `sp-notices`, `sp-notice`, `sp-notice-title`, `sp-foot` | notices and nudges at the foot of the panel, and the footer under them |
+| `sp-notices`, `sp-foot` | notices and nudges at the foot of the panel (each a compact Alert), and the footer under them |
+| `sp-alert`, `sp-alert--info` `--success` `--warning` `--error`, `sp-alert--compact`, `sp-alert-icon`, `sp-alert-content`, `sp-alert-title`, `sp-alert-body`, `sp-alert-actions` | the Alert (below), anywhere in a frame |
+| `sp-btn`, `sp-btn--outline`, `sp-btn--ghost`, `sp-btn--sm`, `sp-btn--icon` | the buttons of an alert |
+| `sp-notice`, `sp-notice-title` | kit 1.3's notice card, kept with the neutral compact look; use a compact Alert |
 | `sp-foot-name`, `sp-foot-action` | in the footer: the person's name, and "open in the full app" (the square with an arrow), which sits between the name and Sign out |
 | `sp-scroll` | the part that scrolls |
 | `sp-section`, `sp-section-head`, `sp-section-toggle`, `sp-section-title`, `sp-section-body` | a section and its heading; `aria-expanded` on the toggle says whether it is open |
@@ -100,6 +103,50 @@ after its mark; the header has one button, "+", with a menu (more needs a very g
 sit at the foot, above the footer, never between the header and the list. A fourth: "open in the full app" is in the
 footer for the app (its home) and at the end of the content pane's header for the item on screen (a deep link),
 never in the panel's header and never in the "+" menu, which is for making things.
+
+## Alert
+
+A message about the page or the task, placed where it applies: the Alert of the Soluma design kit
+(soluma-io/design-kit, `.s-alert`), rule for rule. A rounded card with a soft fill and a faint border of its tone;
+a tone icon, a bold title and a body line under it; small actions under the body (the first an outline button, the
+rest ghost); a ghost icon button "x" at the end to dismiss it. Use it for every notice a plugin shows in its own
+frames, in the panel or outside it, instead of the plugin UI kit's `Alert`, which is a different shape.
+
+```html
+<div class="sp-alert sp-alert--success" role="status">
+  <svg class="sp-alert-icon" viewBox="0 0 24 24" aria-hidden="true">…</svg>
+  <div class="sp-alert-content">
+    <p class="sp-alert-title">Your meeting room is ready</p>
+    <p class="sp-alert-body">Its link is copied.</p>
+    <div class="sp-alert-actions">
+      <button type="button" class="sp-btn sp-btn--outline sp-btn--sm">Join</button>
+      <button type="button" class="sp-btn sp-btn--ghost sp-btn--sm">Copy link</button>
+    </div>
+  </div>
+  <button type="button" class="sp-btn sp-btn--ghost sp-btn--sm sp-btn--icon" aria-label="Dismiss">…</button>
+</div>
+```
+
+| Tone | Class | Icon (Tabler) | Role | For |
+|---|---|---|---|---|
+| neutral | (none) | info-circle | status | something to know, no judgement |
+| info | `sp-alert--info` | info-circle | status | a hint, a next step that is not a problem |
+| success | `sp-alert--success` | circle-check | status | something was done |
+| warning | `sp-alert--warning` | alert-triangle | alert | it works, but something needs the person |
+| error | `sp-alert--error` | alert-circle | alert | it failed; say the way forward, and let the actions do the fix |
+
+`sidepanel.js` has the tones as data (`ALERT_TONES`: class, icon name, the icon's paths, role; `X_PATHS`;
+`alertClass(tone, { compact })`) for a plugin drawn with React, and `alertEl({ tone, title, body, actions,
+onDismiss, compact })` for one drawn without. `sp-alert--compact` is the one line form, for inside a card, a form
+or the panel's foot. Title first, in a few words; the body adds the cause and the next step. Only make an alert
+dismissible when nothing is lost by closing it: an error stays until it is fixed. Text that is there when the page
+loads needs no role.
+
+Colours: the design kit's tone tokens do not reach a frame, Bulwark's tones do (`--color-info`, `-success`,
+`-warning`, `-destructive`). In any theme the fill is a tenth of the tone on the page's background, the border
+three tenths, the icon the tone; neutral is the side surface. Under Soluma Sunrise the adapter (below) puts the
+design kit's own fills, borders and icon colours in, light and dark, so the alert is the design kit's to the
+value. For that, a frame that shows an alert outside a panel calls `watchSkin(rootElement)` once on its root.
 
 ## Phones
 
@@ -141,12 +188,12 @@ do not reach a frame, and the kit knows only Sunrise's. See `~/soluma-agent/rese
 ```sh
 python3 -m http.server 19180 --bind 127.0.0.1 --directory plugins/_sidepanel-kit   # then open /demo/
 cd plugins/_sidepanel-kit
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/kit" -w /kit/test \
-  mcr.microsoft.com/playwright:v1.65.1-noble sh -c 'npm ci --no-audit --no-fund && node kit.test.mjs'
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/../..:/repo" -w /repo/plugins/_sidepanel-kit/test \
+  mcr.microsoft.com/playwright:v1.65.1-noble sh -c 'npm ci --no-audit --no-fund && node kit.test.mjs'   # the test reads themes/soluma-sunrise too
 ```
 
 The test reads the stylesheet (no colour outside a `var()` fallback, no variable Bulwark does not send) and
 drives the demo under Soluma Sunrise, Nord, Catppuccin and Bulwark's default, light and dark: every state's
 computed colours against the theme's variables, the accordion, the handle (drag, limits, arrow keys,
-double-click), the header's menu, a notice at the foot, the kept state over a reload, a theme change under the page, right-to-left, touch rows and a
+double-click), the header's menu, a notice at the foot, the Alert (its anatomy and sizes against the design kit's, each tone against the theme's and, under Soluma Sunrise, against the design kit's own values, its buttons, dismiss), the kept state over a reload, a theme change under the page, right-to-left, touch rows and a
 narrow frame, and both phone patterns at 390 px. `demo/themes.json` was read from Bulwark 1.22.1 in a lab with `test/capture-themes.mjs`.

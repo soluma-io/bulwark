@@ -26,7 +26,7 @@ export const WIDTH_MAX = 400;
 export const WIDTH_DEFAULT = 256;
 /** One arrow key press (resize-handle.tsx:35). */
 export const KEYBOARD_STEP = 10;
-export const KIT_VERSION = '1.3.1';
+export const KIT_VERSION = '1.4.0';
 
 const WIDTH_KEY = 'width';
 const FOLDED_KEY = 'folded';
@@ -455,6 +455,84 @@ function glyph(doc, path, className) {
   p.setAttribute('d', path);
   svg.appendChild(p);
   return svg;
+}
+
+function glyphs(doc, paths, className) {
+  const svg = glyph(doc, paths[0], className);
+  for (const d of paths.slice(1)) {
+    const p = doc.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', d);
+    svg.appendChild(p);
+  }
+  return svg;
+}
+
+/**
+ * The Alert's tones (sidepanel.css "Alert"), as the Soluma design kit has them: the class, the
+ * icon (Tabler's name and its paths, MIT) and the role. An error or a warning that answers an
+ * action is role="alert", the rest role="status"; text that is there on load needs neither.
+ */
+const INFO_CIRCLE = ['M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0', 'M12 9h.01', 'M11 12h1v4h1'];
+export const ALERT_TONES = Object.freeze({
+  neutral: Object.freeze({ className: '', icon: 'info-circle', paths: INFO_CIRCLE, role: 'status' }),
+  info: Object.freeze({ className: 'sp-alert--info', icon: 'info-circle', paths: INFO_CIRCLE, role: 'status' }),
+  success: Object.freeze({ className: 'sp-alert--success', icon: 'circle-check', paths: ['M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0', 'M9 12l2 2l4 -4'], role: 'status' }),
+  warning: Object.freeze({ className: 'sp-alert--warning', icon: 'alert-triangle', paths: ['M12 9v4', 'M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0', 'M12 16h.01'], role: 'alert' }),
+  error: Object.freeze({ className: 'sp-alert--error', icon: 'alert-circle', paths: ['M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0', 'M12 8v4', 'M12 16h.01'], role: 'alert' }),
+});
+/** Tabler's x (MIT): the glyph of the button that dismisses an alert. */
+export const X_PATHS = Object.freeze(['M18 6l-12 12', 'M6 6l12 12']);
+
+/** The class of an alert of a tone ("sp-alert sp-alert--success"), compact or not. */
+export function alertClass(tone = 'neutral', { compact = false } = {}) {
+  const t = ALERT_TONES[tone] ?? ALERT_TONES.neutral;
+  return ['sp-alert', t.className, compact ? 'sp-alert--compact' : ''].filter(Boolean).join(' ');
+}
+
+/**
+ * An alert as an element, for a plugin that draws without a framework (one drawn with React
+ * writes the same markup from ALERT_TONES and alertClass). `actions` are { label, onClick }:
+ * the first is an outline button, the rest ghost, as the design kit sets them. With
+ * `onDismiss` it gets the "x" at its end and removes itself when that is pressed; only make an
+ * alert dismissible when nothing is lost by closing it.
+ */
+export function alertEl({ tone = 'neutral', title, body, actions = [], onDismiss, dismissLabel = 'Dismiss', compact = false, role, doc = document } = {}) {
+  const t = ALERT_TONES[tone] ?? ALERT_TONES.neutral;
+  const el = doc.createElement('div');
+  el.className = alertClass(tone, { compact });
+  el.setAttribute('role', role ?? t.role);
+  el.appendChild(glyphs(doc, t.paths, 'sp-alert-icon'));
+  const content = el.appendChild(doc.createElement('div'));
+  content.className = 'sp-alert-content';
+  const line = (className, text) => {
+    if (text === undefined || text === null || text === '') return;
+    const p = content.appendChild(doc.createElement('p'));
+    p.className = className;
+    if (text instanceof Node) p.appendChild(text); else p.textContent = String(text);
+  };
+  line('sp-alert-title', title);
+  line('sp-alert-body', body);
+  if (actions.length) {
+    const row = content.appendChild(doc.createElement('div'));
+    row.className = 'sp-alert-actions';
+    actions.forEach((action, i) => {
+      const b = row.appendChild(doc.createElement('button'));
+      b.type = 'button';
+      b.className = `sp-btn ${i === 0 ? 'sp-btn--outline' : 'sp-btn--ghost'} sp-btn--sm`;
+      b.textContent = String(action.label);
+      if (action.onClick) b.addEventListener('click', action.onClick);
+    });
+  }
+  if (onDismiss) {
+    const x = el.appendChild(doc.createElement('button'));
+    x.type = 'button';
+    x.className = 'sp-btn sp-btn--ghost sp-btn--sm sp-btn--icon';
+    x.setAttribute('aria-label', dismissLabel);
+    x.title = dismissLabel;
+    x.appendChild(glyphs(doc, X_PATHS, ''));
+    x.addEventListener('click', () => { el.remove(); onDismiss(); });
+  }
+  return el;
 }
 
 /** The two chevrons of a section toggle, as elements; sidepanel.css shows the one that applies. */
