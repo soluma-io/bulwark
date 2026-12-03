@@ -3,7 +3,7 @@
 What a Soluma plugin for [Bulwark Webmail](https://bulwarkmail.org) draws its own side panel with, so that the
 panel reads as one of Bulwark's in any theme: the Mail sidebar's section headings that fold, its row states and
 its resize handle, with Contacts' "+" menu in the header. Plain CSS and one small JavaScript module, no dependency,
-no build step. Version 1.4.0 (`CHANGELOG.md`), written
+no build step. Version 1.5.0 (`CHANGELOG.md`), written
 against Bulwark 1.22.1. Not made by or affiliated with Bulwark.
 
 A plugin's interface runs in a sandboxed frame. Bulwark's classes and a theme's component rules (its skin) stop at
@@ -80,6 +80,7 @@ and `attachResize(handle, { getWidth, setWidth, onEnd })`; the Chat plugin does 
 | `sp-scroll` | the part that scrolls |
 | `sp-section`, `sp-section-head`, `sp-section-toggle`, `sp-section-title`, `sp-section-body` | a section and its heading; `aria-expanded` on the toggle says whether it is open |
 | `sp-section-action`, `sp-section-status` | a button beside a heading; a note after its title (what a folded section holds unread) |
+| (no new class) | under Soluma Sunrise the heading above is drawn as Soluma's standard section header, see "The section header" below |
 | `sp-item` | a row: a `button` or a link. Selected: `aria-current="page"` (or `"true"`). Not available: `disabled` or `aria-disabled="true"`. Something dragged over it: `sp-drop`. Something unread in it: `data-unread="true"` |
 | `sp-item-icon`, `sp-item-label` | a 16 px icon, the name |
 | `sp-item-text`, `sp-item-line`, `sp-item-sub`, `sp-meta` | a row with two lines, for records (a booking with its time), not for menus, which are one line: its text block, a line, the quiet second line, a quiet note |
@@ -170,13 +171,35 @@ A theme with a skin (component rules) restyles Bulwark's own sidebars with selec
 a panel drawn from the variables alone shows Bulwark's stock shapes there. For one skin the kit carries the rules
 itself: **Soluma Sunrise**. `watchSkin(root)` (called by `mountPanel`; a React plugin calls it once on its root)
 recognises the theme and sets `data-sp-skin="soluma-sunrise"` on the root, and the last block of `sidepanel.css`
-then draws the theme's own rows: the selected row white with the Sunrise gradient edge, the theme's hover, Mono
-small-caps section names, Mono counts. Under any other theme nothing is set and the look is Bulwark's stock one.
+then draws the theme's own rows: the selected row white with the Sunrise gradient edge, the theme's hover, the
+standard section header (below), Mono counts. Under any other theme nothing is set and the look is Bulwark's stock one.
 
 A frame is not told which theme is on, so the theme is recognised by four values of its palette among the
 variables (`SKINS` in `sidepanel.js`). That can misfire: a theme with the same four values is taken for Sunrise; a
 Sunrise release or an admin brand colour that changes one of them turns the adapter off (stock look). The kit's
 test compares the fingerprint, the gradient and the Mono stack with `themes/soluma-sunrise` in this repository.
+
+## The section header (Soluma's standard)
+
+Under Soluma Sunrise every section heading of a panel is drawn like the ones in the webmail's own side panes
+(theme 1.10.0), with the markup the kit already has: `sp-section-head` holding one `sp-section-toggle` (the
+chevrons, then `sp-section-title`, then an optional `sp-section-status`) and, beside it, any `sp-section-action`
+buttons. Nothing to add in a plugin; vendor kit 1.5.0.
+
+- At rest: the name in sentence case, in the items' own font at 0.85 of their size, medium weight, quiet. No
+  chevron, no buttons.
+- Under the pointer or with keyboard focus: an item's hover fill on the whole row, a 12 px chevron after the name,
+  the buttons at the end of the row.
+- A click anywhere on the row folds or opens the section (the toggle is stretched over the row). A click on a
+  `sp-section-action` does only what that button does.
+- The row is an item's box: the same height and padding, the name on the line where items start, no space above.
+- On touch, where nothing hovers, the chevron and the buttons are always drawn.
+
+Rules for a plugin: write the name in sentence case ("Direct messages", not "DIRECT MESSAGES"); keep the toggle a
+`button` (the kit sets `aria-expanded` and `aria-controls`); put a header's buttons beside the toggle, never inside
+it, each with an `aria-label`; do not hide them yourself, the kit does. Three variables on the root turn it:
+`--sp-section-gap` (space above a header, 0), `--sp-section-chevron-rest` (the opacity of a folded section's
+chevron at rest, 0) and `--sp-section-font-size` (the name's size, an item's times 0.85). Under any other theme the heading stays Bulwark's stock one.
 
 ## What the kit cannot do
 
@@ -195,5 +218,5 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/../..:/repo" -w /re
 The test reads the stylesheet (no colour outside a `var()` fallback, no variable Bulwark does not send) and
 drives the demo under Soluma Sunrise, Nord, Catppuccin and Bulwark's default, light and dark: every state's
 computed colours against the theme's variables, the accordion, the handle (drag, limits, arrow keys,
-double-click), the header's menu, a notice at the foot, the Alert (its anatomy and sizes against the design kit's, each tone against the theme's and, under Soluma Sunrise, against the design kit's own values, its buttons, dismiss), the kept state over a reload, a theme change under the page, right-to-left, touch rows and a
+double-click), the header's menu, the section header under Soluma Sunrise (at rest, under the pointer, with keyboard focus, a click in the row's padding, a click on its button, its box against an item's), a notice at the foot, the Alert (its anatomy and sizes against the design kit's, each tone against the theme's and, under Soluma Sunrise, against the design kit's own values, its buttons, dismiss), the kept state over a reload, a theme change under the page, right-to-left, touch rows and a
 narrow frame, and both phone patterns at 390 px. `demo/themes.json` was read from Bulwark 1.22.1 in a lab with `test/capture-themes.mjs`.

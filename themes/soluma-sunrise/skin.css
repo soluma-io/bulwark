@@ -1,4 +1,4 @@
-/* Soluma Sunrise 1.9.0 — skin.css
+/* Soluma Sunrise 1.10.0 — skin.css
    Component rules the tokens cannot express. Colours come from theme.css (--sol-*) and the
    manifest (--color-*, --soluma-*), so nothing here is written twice for dark.
 
@@ -248,43 +248,226 @@ body[data-theme-skin="soluma-sunrise"] {
   /* ════════ Side panes: folders, settings, contacts, calendar, files ════════
      Sunken (Ivory / near-Pitch). Hover is a step down, selected is lit. */
 
+  /* Where a section header's name starts: the line of the rows' icons in that app's pane. */
+  &:has(:is([data-tour="nav-contacts"], [data-tour="nav-calendar"])[aria-current="page"]) { --sol-section-indent-app: 20px; }
+  &:has([data-tour="nav-files"][aria-current="page"]) { --sol-section-indent-app: 26px; }
+
   :is(.border-e.bg-secondary, .flex-col.h-full.bg-secondary) {
     --color-muted: var(--sol-secondary);
 
-    /* Section names are eyebrows: Bulwark's own (Folders, Tags) and the heading it draws for
-       a plugin's sidebar section. Only the heading: a plugin's rows and its header controls
-       are drawn inside the plugin's own sandboxed frame, which gets this theme's colour
-       tokens and font but none of these rules. */
-    button[data-section-name] > span,
-    [data-plugin-sidebar-section] > .flex > button > span {
-      font-family: var(--font-mono);
-      font-size: 0.6875rem;
-      line-height: 1rem;
-      font-weight: 500;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--color-muted-foreground);
+    /* ════════ Section headers: one standard (1.10.0) ════════
+       A section's header (Folders, Tags, a plugin's section, My calendars, Address books,
+       Favorites...) is a menu item that folds its section. At rest it is quiet: the name
+       in sentence case, nothing else. Under the pointer or with keyboard focus the row
+       takes a menu item's hover fill, a small chevron appears after the name and the
+       section's own buttons (gear, add) at the end. A click anywhere on the row folds or
+       opens the section; a click on one of its buttons does that button's thing. The
+       row's box is a menu item's: same height, same padding, no gap of its own above.
+
+       How, with Bulwark's markup as it is. Every header has one real toggle button whose
+       first child is the chevron (down when open, right when folded) followed by the name;
+       that is how it is recognised (a folder's own expand arrow is a chevron alone and is
+       left out). Either the button is the row, or it sits in a row beside the section's
+       buttons. In the second case the button is stretched over the whole row with an
+       ::after box, and the other buttons are lifted above it. The button stays the
+       control, with its aria-expanded; nothing is hidden from the keyboard or a screen
+       reader, the icons are only not drawn until the row is pointed at or focused.
+       Without hover (touch) the chevron and the buttons are always drawn.
+
+       Three values to turn:
+       --sol-section-gap           space above a header (0: exactly a menu item's box);
+       --sol-section-chevron-rest  opacity of a folded section's chevron at rest (0: none);
+       --sol-section-indent        where the name starts, the line the items' icons are on;
+       --sol-section-font-size     the name's size: the items' 14 px times 0.85, the ratio of
+                                   "Workspace" to "Companies" in the model (the CRM's panel). */
+    --sol-section-gap: 0px;
+    --sol-section-chevron-rest: 0;
+    --sol-section-indent: var(--sol-section-indent-app, 0.75rem);
+    --sol-section-font-size: calc(0.875rem * 0.85);
+    --sol-section-row-h: 2rem;
+    --sol-section-fill: var(--color-muted);
+
+    /* Mail's rows are as high as their text and padding, start 30 px in (the 2 px edge,
+       8 px and the 20 px arrow slot) and take the lighter hover. */
+    &:has(button[data-section-name], [data-testid="folder-row"]) {
+      --sol-section-indent: 30px;
+      --sol-section-row-h: calc(1.25rem + 2 * var(--density-sidebar-py, 4px));
+      --sol-section-fill: var(--sol-hover);
     }
 
-    /* A plugin section's heading row lines up like the built-in ones. */
-    [data-plugin-sidebar-section] > .flex.items-end {
+    /* Contacts' and Calendar's rows start 20 px in (their icons), Files' rows under a
+       heading 26 px. */
+    /* Bulwark keeps sections apart with a margin on the block that holds a header (and on
+       Calendar's Tasks entry before the first one): the gap is ours to set. */
+    div[class*="mt-"]:has(> button.w-full:first-child > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)),
+    div[class*="mt-"]:has(> div:first-child > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)),
+    button.mb-2.w-full[class~="min-h-8"] {
+      margin-block: var(--sol-section-gap) 0;
+    }
+
+    /* The row: a toggle that is the row, or the row around a toggle. */
+    button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)),
+    div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)) {
+      position: relative;
+      display: flex;
       align-items: center;
+      gap: 0.25rem;
+      box-sizing: border-box;
+      width: 100%;
+      min-height: max(var(--sol-section-row-h), var(--touch-row-min-h, 0px));
+      margin-block: var(--sol-section-gap) 0;
+      padding-inline-end: 0.5rem;
+      border-radius: 0;
+      background-color: transparent;
+      transition: background-color 150ms var(--soluma-ease-out);
+    }
+    div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)) {
+      padding-block: 0;
+      padding-inline-start: 0;
+    }
+    button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)):is(:hover, :focus-visible),
+    div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)):is(:hover, :has(> :focus-visible, > [data-plugin-sidebar-actions]:focus-within)) {
+      background-color: var(--sol-section-fill);
     }
 
-    /* The other panes name their sections in small muted type: the same eyebrow. */
-    button.text-start > span.text-xs.font-medium.text-muted-foreground {
-      font-family: var(--font-mono);
-      font-size: 0.6875rem;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
+    /* The toggle. */
+    button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)) {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      min-width: 0;
+      padding-block: var(--density-sidebar-py, 4px);
+      padding-inline-start: var(--sol-section-indent);
+      text-align: start;
+      cursor: pointer;
+      user-select: none;
+    }
+    button:not(.w-full):has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)) {
+      position: static;
+      flex: 1 1 0%;
+      align-self: stretch;
+      padding-inline-end: 0;
+      background-color: transparent;
+    }
+    button:not(.w-full):has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right))::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+    /* The keyboard's outline is drawn inside the row, where the pane does not clip it. */
+    button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)):focus-visible {
+      outline-offset: calc(var(--focus-ring-width, 2px) * -1) !important;
+    }
+    button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)):focus-visible {
+      outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--color-ring)) !important;
+    }
+    button:not(.w-full):has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)):focus-visible {
+      outline-style: none !important;
+    }
+    button:not(.w-full):has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)):focus-visible::after {
+      outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--color-ring));
+      outline-offset: calc(var(--focus-ring-width, 2px) * -1);
     }
 
-    /* Settings names its groups (Mail, Apps) in a bare 11 px span: the same eyebrow. */
-    div.px-3.pb-1 > span[class~="text-[0.6875rem]"].font-semibold.text-muted-foreground {
-      font-family: var(--font-mono);
+    /* The name: the menu items' own font, a step smaller (see --sol-section-font-size),
+       sentence case, no tracking, quiet; ink when the row is pointed at or focused. */
+    button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)) > span:is(.font-semibold, .font-medium) {
+      min-width: 0;
+      margin-inline-start: 0;
+      font-family: inherit;
+      font-size: var(--sol-section-font-size);
+      line-height: 1.25rem;
       font-weight: 500;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
+      letter-spacing: 0;
+      text-transform: none;
+      color: var(--color-muted-foreground);
+      transition: color 150ms var(--soluma-ease-out);
+    }
+    button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)):is(:hover, :focus-visible) > span:is(.font-semibold, .font-medium),
+    div:is(:hover, :has(> :focus-visible, > [data-plugin-sidebar-actions]:focus-within)) > button:not(.w-full):has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)) > span:is(.font-semibold, .font-medium) {
+      color: var(--color-foreground);
+    }
+    /* An icon before the name (an account, a shared book) keeps its place, without the
+       step the chevron used to leave. */
+    button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)) > svg:first-child + :is(span, svg) {
+      margin-inline-start: 0;
+    }
+
+    /* The chevron: after the name, 12 px, drawn only when the row is pointed at or focused. */
+    button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)) > svg:first-child {
+      order: 1;
+      flex: none;
+      width: 0.75rem;
+      height: 0.75rem;
+      margin: 0;
+      color: var(--color-muted-foreground);
+      opacity: 0;
+      transition: opacity 150ms var(--soluma-ease-out);
+    }
+    button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)) > svg:first-child.tabler-icon-chevron-right {
+      opacity: var(--sol-section-chevron-rest);
+    }
+    button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)) > svg:first-child.tabler-icon-chevron-right:dir(rtl) {
+      transform: scaleX(-1);
+    }
+    /* Whatever follows the name (a count, a button of the header) stays after the chevron. */
+    button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)) > span:is(.font-semibold, .font-medium) ~ * {
+      order: 2;
+    }
+    button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)):is(:hover, :focus-visible) > svg:first-child,
+    div:is(:hover, :has(> :focus-visible, > [data-plugin-sidebar-actions]:focus-within)) > button:not(.w-full):has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)) > svg:first-child {
+      opacity: 1;
+    }
+
+    /* The section's own buttons (gear, add, a plugin's): above the stretched toggle, at
+       the end of the row, drawn with the chevron. */
+    div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)) > :not(button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right))) {
+      position: relative;
+      z-index: 1;
+      flex: none;
+      margin-block: 0;
+      opacity: 0;
+      transition: opacity 150ms var(--soluma-ease-out), background-color 150ms var(--soluma-ease-out), color 150ms var(--soluma-ease-out);
+    }
+    div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)):is(:hover, :has(> :focus-visible, > [data-plugin-sidebar-actions]:focus-within)) > :not(button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right))) {
+      opacity: 1;
+    }
+
+    /* No hover to wait for: a finger sees what a pointer would. */
+    @media (hover: none), (pointer: coarse) {
+      button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)) > svg:first-child,
+      div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)) > :not(button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right))) {
+        opacity: 1;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)),
+      div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)),
+      div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)) > :not(button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right))),
+      button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)) > svg:first-child,
+      button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)) > span {
+        transition: none;
+      }
+    }
+
+    /* Settings names its groups (Mail, Apps) in a bare span; nothing folds there. The
+       same name on a box of that pane's rows (36 px, 12 px in). */
+    div.px-3.pb-1:has(> span[class~="text-[0.6875rem]"].font-semibold.text-muted-foreground:only-child) {
+      display: flex;
+      align-items: center;
+      box-sizing: border-box;
+      min-height: max(2.25rem, var(--touch-row-min-h, 0px));
+      margin-block: var(--sol-section-gap) 0;
+      padding-block: 0;
+      padding-inline: 0.75rem;
+    }
+    div.px-3.pb-1 > span[class~="text-[0.6875rem]"].font-semibold.text-muted-foreground:only-child {
+      font-family: inherit;
+      font-size: var(--sol-section-font-size);
+      line-height: 1.25rem;
+      font-weight: 500;
+      letter-spacing: 0;
+      text-transform: none;
     }
   }
 
