@@ -154,6 +154,8 @@ if (stack) {
   const back = document.querySelector('[data-sp-drawer-open]');
   back.removeAttribute('data-sp-drawer-open');
   back.className = 'sp-back sp-bar-button';
+  // On a wide frame the arrow must not show, whatever its other class says: it stands outside the phone's first row here.
+  document.querySelector('.demo-body').prepend(back);
   back.setAttribute('aria-label', 'Back'); back.title = 'Back'; back.dataset.demo = 'back';
   nav = attachListDetail($('root'), { scroller: () => document.querySelector('.sp-scroll') });
   back.addEventListener('click', () => nav.show(false));
