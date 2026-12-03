@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.9.0 (2026-12-03)
+
+- The sign-in page is drawn like the rest: a flat ground instead of the grey wash, the form on a card
+  with a hairline and no shadow, notices on one compact line with a 28 px icon.
+- An account that waits for a new sign-in is one compact card: the address, "Sign in again" as the
+  page's main action, and a quiet "Remove" at the end of the line (English; other languages keep
+  Bulwark's wording, which now wraps instead of spilling out of the button). The server's address is
+  left out while the list has one account. The button under the list is then an outline.
+- Where single sign-on is the only way in, the button reads "Sign in" instead of "Sign in with SSO"
+  (English only).
+
 ## 1.8.3 (2026-12-01)
 
 - A selected entry in the account switcher (the current account, "All inboxes") keeps its selected look
