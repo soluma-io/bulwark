@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.12.0 (2026-12-04)
+
+- One line of 48 px: the webmail's top bars and panel heads (Mail, Calendar, Contacts, Files, Settings and
+  the side panels) come down from 56 px to 48 px, the line the plugin shell stands on. The boot
+  skeletons come down with them. Phones keep their 56 px bars; the rail stays as it is.
+- Thinner controls in those bars: 24 px buttons and icon buttons, 32 px search fields. Items in a side
+  pane are 28 px, as Mail's folders already were.
+- Text is 13 px throughout: lists, menus, forms, settings and the reader's own text around a message
+  (it was 14 px, and 16 px in places). Secondary lines stay 12 px, labels 11 px. A received message's own
+  HTML keeps its sizes; a field under a finger keeps 16 px so phones do not zoom. The person's text size
+  setting still scales all of it.
+- Panel heads read like the head of a plugin's panel: the app's mark at 24 px (it was 20), the name at
+  13 px semibold and, where Bulwark shows the account, that account under it at 11 px. Mail's head shows
+  the account the same way.
+- Section names follow: 0.85 of the item text as before, now 11 px, still medium weight.
+
+Why: Cameron, 2026-12-04, the unified design (plugin shell spec, section 5): "Go all-13."
+
 ## 1.11.1 (2026-12-04)
 
 - One start line in every side pane: each section name and each top-level item starts where Contacts'

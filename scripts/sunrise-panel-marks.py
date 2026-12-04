@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 SKIN = Path(__file__).resolve().parent.parent / "themes" / "soluma-sunrise" / "skin.css"
-SIZE = 20.0          # px, the mark's box (a plugin panel's mark is 20 px too: the side panel kit's .sp-head-mark)
+SIZE = 24.0          # px, the mark's box (24 px since theme 1.12.0, the entity block of the plugin shell; it was 20)
 VIEWBOX = 24.0       # Tabler's
 STROKE = 2.0         # Tabler's, in its own units
 STEP_DEG = 20.0      # a curve is walked in steps of at most this many degrees

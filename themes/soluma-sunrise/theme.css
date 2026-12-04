@@ -1,4 +1,4 @@
-/* Soluma Sunrise 1.11.1 — theme.css
+/* Soluma Sunrise 1.12.0 — theme.css
    Bulwark compiles manifest.json first (the --color-* tokens, the --soluma-* brand tokens, radii,
    typography, print, density) and appends this file after it. This file holds what the manifest
    cannot say: the semantic layer the skin reads (--sol-*), the rest of Tailwind's scale, keyframes
@@ -17,6 +17,18 @@
    Sources: brand-kit/color/tokens.css (v1.3) and ui-kit/soluma-ui-kit.html (v1.3). */
 
 :root {
+  /* Text is 13 px throughout (1.12.0, "all 13"): lists, menus, forms, settings and the reader's
+     own text around a message. Bulwark's text is Tailwind's text-sm (14 px) and text-base
+     (16 px), which read these two variables; the theme's base size cannot carry it, since
+     Bulwark sets --font-size-base on the page itself from the person's text size setting, and
+     scaling the base would scale every measure. In rem, so that setting still scales the
+     text. Secondary lines stay text-xs (12 px), labels 11 px. A received message's own HTML
+     keeps its sizes. */
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: calc(18 / 13);
+  --text-base: 0.8125rem;
+  --text-base--line-height: calc(18 / 13);
+
   /* Native controls (checkbox, radio, range, progress) take the ink. */
   accent-color: var(--color-primary);
 
@@ -234,4 +246,12 @@
 /* The empty pane's glow comes up once. */
 @keyframes soluma-dawn {
   from { opacity: 0; transform: translateY(6%); }
+}
+
+/* A field under a finger keeps 16 px: below that, phones zoom the page when it is focused. */
+@media (pointer: coarse) {
+  :root {
+    --text-base: 1rem;
+    --text-base--line-height: calc(24 / 16);
+  }
 }
