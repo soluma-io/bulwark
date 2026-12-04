@@ -3,7 +3,7 @@
 What a Soluma plugin for [Bulwark Webmail](https://bulwarkmail.org) draws its own side panel with, so that the
 panel reads as one of Bulwark's in any theme: the Mail sidebar's section headings that fold, its row states and
 its resize handle, with Contacts' "+" menu in the header. Plain CSS and one small JavaScript module, no dependency,
-no build step. Version 1.6.0 (`CHANGELOG.md`), written
+no build step. Version 1.6.1 (`CHANGELOG.md`), written
 against Bulwark 1.22.1. Not made by or affiliated with Bulwark.
 
 A plugin's interface runs in a sandboxed frame. Bulwark's classes and a theme's component rules (its skin) stop at
@@ -211,6 +211,9 @@ Soluma's pattern for nesting, in any theme, the same as in the webmail's own sid
 - Its children stand one step in (24 px, so a child's icon is under the parent's name), with a quiet line down
   from the parent's icon and a short elbow into each child; the last child ends the line.
 - Items directly under a section heading are not indented. Only children of a parent item are.
+- One start line: under Soluma Sunrise every section name and every top-level item starts 12 px in, as in the
+  webmail's own panes (`--sp-start`; under other themes rows keep Bulwark's 30 px). Do not add padding of your own
+  to a row or a heading.
 
 Two forms. Use the first unless the parent is itself a place to open.
 

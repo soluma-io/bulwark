@@ -1,4 +1,4 @@
-/* Side panel kit 1.6.0 for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
+/* Side panel kit 1.6.1 for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
    SPDX-License-Identifier: AGPL-3.0-only
 
    A plugin's own side panel, drawn inside its sandboxed frame so that it reads as one of
@@ -366,7 +366,7 @@
   min-height: var(--sp-row-min-h);
   margin: 0;
   padding-block: var(--sp-row-py);
-  padding-inline: 28px 0.5rem;
+  padding-inline: var(--sp-start, 28px) 0.5rem;
   border: 0;
   border-inline-start: 2px solid transparent;
   border-radius: 0;
@@ -788,7 +788,9 @@
    mountPanel (or attachTree) adds the chevrons, aria-expanded and aria-controls, and keeps
    what is folded. Four levels of children are drawn.
 
-   --sp-nest-step  one indent step;  --sp-guide  the line's colour. */
+   --sp-nest-step  one indent step;  --sp-guide  the line's colour;  --sp-start  where a
+   row's content starts inside its 2 px start edge (28 px as Bulwark's folder rows; 10 px
+   under Soluma Sunrise, the pane's start line). */
 .sp-tree {
   --sp-nest-step: 24px;
   --sp-guide: color-mix(in oklab, var(--sp-fg) 16%, transparent);
@@ -811,7 +813,7 @@
 .sp-children > .sp-item,
 .sp-children > .sp-tree > .sp-parent {
   position: relative;
-  padding-inline-start: calc(28px + var(--sp-d) * var(--sp-nest-step));
+  padding-inline-start: calc(var(--sp-start, 28px) + var(--sp-d) * var(--sp-nest-step));
 }
 .sp-children > .sp-tree {
   position: relative;
@@ -891,20 +893,20 @@
   content: "";
   position: absolute;
   inset-block: 0;
-  inset-inline-start: calc(35px + (var(--sp-d) - 1) * var(--sp-nest-step));
+  inset-inline-start: calc(var(--sp-start, 28px) + 7px + (var(--sp-d) - 1) * var(--sp-nest-step));
   width: 1px;
   background: var(--sp-guide);
   pointer-events: none;
 }
 .sp-children > .sp-tree:not(:last-child)::before {
-  inset-inline-start: calc(37px + (var(--sp-d) - 1) * var(--sp-nest-step));
+  inset-inline-start: calc(var(--sp-start, 28px) + 9px + (var(--sp-d) - 1) * var(--sp-nest-step));
 }
 .sp-children > .sp-item::after,
 .sp-children > .sp-tree > .sp-parent::after {
   content: "";
   position: absolute;
   inset-block: 0 50%;
-  inset-inline-start: calc(35px + (var(--sp-d) - 1) * var(--sp-nest-step));
+  inset-inline-start: calc(var(--sp-start, 28px) + 7px + (var(--sp-d) - 1) * var(--sp-nest-step));
   width: 9px;
   border-block-end: 1px solid var(--sp-guide);
   pointer-events: none;
@@ -1199,6 +1201,10 @@
                               section name to an item's in the model (the CRM's panel). The
                               name is set in the items' own font. */
 [data-sp-skin="soluma-sunrise"] {
+  /* One start line (kit 1.6.1; theme 1.11.1): every section name and top-level item starts
+     12 px in, as in the webmail's own panes: 10 px inside a row's 2 px start edge. Only the
+     children of a parent item step in. */
+  --sp-start: 10px;
   --sp-section-gap: 0px;
   --sp-section-chevron-rest: 0;
   --sp-section-font-size: calc(0.875rem * 0.85);
@@ -1224,7 +1230,7 @@
   align-self: stretch;
   gap: 0.25rem;
   padding-block: var(--sp-row-py);
-  padding-inline-start: 30px;
+  padding-inline-start: calc(var(--sp-start) + 2px);
   border-radius: 0;
   user-select: none;
 }

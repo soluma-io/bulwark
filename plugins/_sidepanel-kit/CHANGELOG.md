@@ -1,5 +1,15 @@
 # Side panel kit: changes
 
+## 1.6.1 (2026-12-04)
+
+- **One start line.** Under Soluma Sunrise every section name and every top-level item starts 12 px in, where the
+  webmail's own panes start theirs (theme 1.11.1). Only the children of a parent item step in, by 24 px. `--sp-start`
+  is the value (a row's content start inside its 2 px edge: 28 px in stock, 10 px under Sunrise). Other themes are
+  unchanged.
+
+Why: Cameron, 2026-12-04: "The first indent is too far in [...] where All in contacts starts, that is where every
+section and top level menu item start."
+
 ## 1.6.0 (2026-12-03)
 
 - **Parent items.** A menu item that holds items: `sp-tree` around a `sp-parent` row and its `sp-children`. The

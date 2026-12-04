@@ -144,6 +144,7 @@ for (const combo of COMBOS) {
       hRest.open && hRest.title.ratio === 0.85 && hRest.title.sameFont && hRest.title.weight === '500' && hRest.title.transform === 'none' && ['normal', '0px'].includes(hRest.title.spacing) && hRest.title.color === c.quiet && !hRest.title.mono && hRest.chev === '0' && hRest.act === '0' && hRest.bg === 'rgba(0, 0, 0, 0)', hRest);
     check(`${combo}: and its box is an item's: the same height, the name where an item's name starts, nothing between the header and its first row, nothing above the next header`,
       hRest.h === hRest.itemH && hRest.nextH === hRest.itemH && hRest.x === hRest.itemX && hRest.gapBelow === 0 && hRest.gapAbove === 0, hRest);
+    check(`${combo}: one start line: under Soluma Sunrise a section name and an item's name both start 12 px in`, hRest.x === 12 && hRest.itemX === 12, { x: hRest.x, itemX: hRest.itemX });
     const headBox = await page.locator('.sp-section[data-sp-section="states"] .sp-section-head').boundingBox();
     await page.mouse.move(headBox.x + 4, headBox.y + headBox.height / 2);
     await still(page);
