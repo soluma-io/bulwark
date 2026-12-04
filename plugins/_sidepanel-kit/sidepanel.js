@@ -859,14 +859,17 @@ export function attachList(list, { onOpen, onSelect } = {}) {
       clear();
     }
   };
+  // A Shift click picks a range of rows; it must not also select their text.
+  const onMouseDown = (e) => { if (e.shiftKey && e.target.closest('.sp-row[data-id]')) e.preventDefault(); };
   list.addEventListener('click', onClick);
   list.addEventListener('keydown', onKeyDown);
+  list.addEventListener('mousedown', onMouseDown);
   if (bulk) bulk.hidden = true;
   return {
     open,
     picked,
     clear,
-    detach: () => { list.removeEventListener('click', onClick); list.removeEventListener('keydown', onKeyDown); },
+    detach: () => { list.removeEventListener('click', onClick); list.removeEventListener('keydown', onKeyDown); list.removeEventListener('mousedown', onMouseDown); },
   };
 }
 

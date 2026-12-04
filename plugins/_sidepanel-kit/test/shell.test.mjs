@@ -81,6 +81,7 @@ for (const theme of THEMES) for (const mode of ['light', 'dark']) {
     await page.click('.sp-row[data-id="r6"] .sp-row-title', { modifiers: ['Shift'] });
     const picked = await page.evaluate(() => ({ n: document.querySelector('[data-sp-picked]').textContent, bulk: !document.querySelector('.sp-list-bulk').hidden, head: document.querySelector('.sp-list-head').hidden, picking: document.querySelector('#list').dataset.picking, ids: window.spShell.list.picked() }));
     check(`${combo} wide: Ctrl and Shift pick several; the list's head becomes the bulk bar with the number`, picked.n === '3' && picked.bulk && picked.head && picked.picking === 'true' && picked.ids.join() === 'r4,r5,r6', picked);
+    check(`${combo} wide: a Shift click selects no text`, await page.evaluate(() => String(getSelection()).length) === 0);
     await page.screenshot({ path: path.join(out, `shell-${theme}-${mode}-1440-picked.png`) });
     await page.click('[data-sp-clear]');
     const cleared = await page.evaluate(() => ({ bulk: document.querySelector('.sp-list-bulk').hidden, head: document.querySelector('.sp-list-head').hidden, ids: window.spShell.list.picked().length }));

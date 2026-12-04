@@ -1870,7 +1870,8 @@
   width: 100%;
   min-height: max(3.25rem, var(--sp-row-min-h));
   margin: 0;
-  padding: 0.5rem 0.75rem;
+  /* 7 px above and below: two lines (18 and 16, 2 apart) and the row's line make 51, so the row is its 52. */
+  padding: 0.4375rem 0.75rem;
   border: 0;
   border-bottom: 1px solid var(--sp-border);
   background: transparent;
