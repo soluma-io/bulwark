@@ -1,4 +1,4 @@
-/* Shell kit 2.0.1 (the side panel kit, grown) for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
+/* Shell kit 2.0.2 (the side panel kit, grown) for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
    SPDX-License-Identifier: AGPL-3.0-only
 
    A plugin's own side panel, drawn inside its sandboxed frame so that it reads as one of
@@ -1625,9 +1625,10 @@
 }
 
 /* The panel's head: the entity. The mark on a filled app tile in the theme turned over (the
-   foreground colour: a dark tile on light, a light tile on dark; a mark drawn in currentColor
-   takes the page's ground, one with colours of its own keeps them), then the name over the
-   account. */
+   foreground colour: a dark tile on light, a light tile on dark). Only the tile turns: the
+   glyph, the tool's icon in the rail, stays in the Sunrise in both (kit 2.0.2; sidepanel.js
+   sunriseMark draws it so; a mark left in currentColor takes the page's ground). Then the
+   name over the account. */
 .sp-shell .sp-head {
   box-sizing: border-box;
   height: var(--sp-bar-h);
