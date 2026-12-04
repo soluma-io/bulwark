@@ -1,4 +1,4 @@
-/* Shell kit 2.0.0 (the side panel kit, grown) for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
+/* Shell kit 2.0.1 (the side panel kit, grown) for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
    SPDX-License-Identifier: AGPL-3.0-only
 
    A plugin's own side panel, drawn inside its sandboxed frame so that it reads as one of
@@ -922,6 +922,99 @@
   }
 }
 
+/* == A row with a menu of its own (kit 2.0.1; themes/soluma-sunrise 1.12.1 "Row menus") ==
+   An item that has a menu (the three dots) is as high as any item and its count stands in
+   the one column at the row's end. The menu button takes no place of its own: it is laid
+   over the count's place and drawn only while the row is pointed at, reached with the
+   keyboard, or its menu is open (aria-expanded="true" on the button); what the item carries
+   at its end (a count, a dot) is not drawn meanwhile. Without hover (touch) the button is
+   always drawn at the row's end, and every item of that panel keeps its end one button's
+   width in, so the column holds.
+
+     <div class="sp-item-wrap">
+       <button type="button" class="sp-item">icon, <span class="sp-item-label">…</span><span class="sp-count">3</span></button>
+       <button type="button" class="sp-item-menu" aria-haspopup="menu" aria-label="Options for …">three dots</button>
+     </div>
+
+   The wrap stands where the item would: in a section body, or among a parent item's children. */
+.sp-item-wrap {
+  position: relative;
+}
+.sp-item-menu {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  padding: 0;
+  translate: 0 -50%;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--sp-quiet);
+  cursor: pointer;
+  opacity: 0;
+}
+.sp-item-menu > svg {
+  width: 1rem;
+  height: 1rem;
+}
+.sp-item-menu:hover,
+.sp-item-menu[aria-expanded="true"] {
+  background: var(--sp-muted);
+  color: var(--sp-fg);
+}
+.sp-item-menu:focus-visible {
+  outline: 2px solid var(--sp-ring);
+  outline-offset: -2px;
+}
+.sp-item-wrap:is(:hover, :has(:focus-visible)) > .sp-item-menu,
+.sp-item-menu[aria-expanded="true"] {
+  opacity: 1;
+}
+.sp-item-wrap:is(:hover, :has(:focus-visible), :has(> .sp-item-menu[aria-expanded="true"])) > .sp-item > :is(.sp-count, .sp-meta, .sp-dot, .sp-badge) {
+  visibility: hidden;
+}
+/* Among a parent item's children the wrapped item steps in and carries the line like any child. */
+.sp-children > .sp-item-wrap > .sp-item {
+  position: relative;
+  padding-inline-start: calc(var(--sp-start, 28px) + var(--sp-d) * var(--sp-nest-step));
+}
+.sp-children > .sp-item-wrap > .sp-item::after {
+  content: "";
+  position: absolute;
+  inset-block: 0 50%;
+  inset-inline-start: calc(var(--sp-start, 28px) + 7px + (var(--sp-d) - 1) * var(--sp-nest-step));
+  width: 9px;
+  border-block-end: 1px solid var(--sp-guide);
+  pointer-events: none;
+}
+.sp-children > .sp-item-wrap:last-child > .sp-item::after {
+  border-inline-start: 1px solid var(--sp-guide);
+  border-end-start-radius: 5px;
+}
+.sp-children > .sp-item-wrap:not(:last-child)::before {
+  inset-inline-start: calc(var(--sp-start, 28px) + 9px + (var(--sp-d) - 1) * var(--sp-nest-step));
+}
+@media (hover: none), (pointer: coarse) {
+  .sp-item-menu {
+    inset-inline-end: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    opacity: 1;
+  }
+  .sp-item-wrap > .sp-item > :is(.sp-count, .sp-meta, .sp-dot, .sp-badge) {
+    visibility: visible !important;
+  }
+  .sp-panel:has(.sp-item-menu) .sp-item {
+    padding-inline-end: 2.75rem;
+  }
+}
+
 /* == Alert ==
    A message about the page or the task, placed where it applies: the Alert of the Soluma
    design kit (soluma-io/design-kit, brands/soluma/components/components.css ".s-alert"),
@@ -1312,6 +1405,8 @@
    do not shift), a hairline around it, and the name in medium weight. */
 [data-sp-skin="soluma-sunrise"] .sp-item {
   min-height: max(2rem, var(--sp-row-min-h));
+  /* Counts end 12 px from the panel's edge, the column of the webmail's own panes. */
+  padding-inline-end: 0.75rem;
   transition-property: background-color, color;
 }
 [data-sp-skin="soluma-sunrise"] .sp-item:hover,

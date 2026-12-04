@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.12.1 (2026-12-04)
+
+- A row with a menu of its own (an address book, a group, a category) is as high as every other row,
+  28 px. It was taller: the three-dot button had a place of its own in the row.
+- Counts stand in one column at the row's end in every row. In a row with a menu the count had moved
+  in by the button's width.
+- The three-dot button is drawn in the count's place while the row is pointed at or reached with the
+  keyboard, and the count is not drawn meanwhile. It no longer stays drawn after a click on the row.
+  (With its menu open and the pointer on the menu the button is not drawn: Bulwark does not mark the
+  button as open. The rule is ready for `aria-expanded` should Bulwark set it.)
+- On touch the button is always drawn at the row's end and the counts of that pane stand one button's
+  width in, in one column.
+
+Why: Cameron, 2026-12-04: "the thickness and the order of the number and menu is off".
+
 ## 1.12.0 (2026-12-04)
 
 - One line of 48 px: the webmail's top bars and panel heads (Mail, Calendar, Contacts, Files, Settings and

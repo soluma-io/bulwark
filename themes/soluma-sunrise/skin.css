@@ -1,4 +1,4 @@
-/* Soluma Sunrise 1.12.0 — skin.css
+/* Soluma Sunrise 1.12.1 — skin.css
    Component rules the tokens cannot express. Colours come from theme.css (--sol-*) and the
    manifest (--color-*, --soluma-*), so nothing here is written twice for dark.
 
@@ -1901,17 +1901,9 @@ body[data-theme-skin="soluma-sunrise"] {
       min-height: 3rem;
     }
     /* Side pane items are 28 px. Mail's folders were (20 px of text and 4 px above and below);
-       with 18 px lines they keep the height. Rows that carry a menu button were 40 px: the
-       button is 24 px there and the row's own padding 2 px. */
+       with 18 px lines they keep the height. Rows that carry a menu button: see "Row menus". */
     [data-testid="folder-row"]:has(> div:first-child[style*="padding-inline-start"]) {
       min-height: 1.75rem;
-    }
-    :is(.border-e.bg-secondary, .flex-col.h-full.bg-secondary) div.group[class~="min-h-8"] {
-      padding-block: 2px !important;
-    }
-    :is(.border-e.bg-secondary, .flex-col.h-full.bg-secondary) div.group[class~="min-h-8"] button[class~="h-8"][class~="w-8"] {
-      width: 1.5rem;
-      height: 1.5rem;
     }
     :is(.border-e.bg-secondary, .flex-col.h-full.bg-secondary) [class~="min-h-8"]:not(input, [class~="w-8"]) {
       min-height: 1.75rem;
@@ -1949,6 +1941,63 @@ body[data-theme-skin="soluma-sunrise"] {
   .email-content-text {
     /* Bulwark sets its size inline. */
     font-size: 0.8125rem !important;
+  }
+
+  /* ════════ Row menus: one height, one column of counts (1.12.1) ════════
+     A row with a menu of its own (an address book, a group, a category: the three dots) is as
+     high as every other row, and its count stands in the one column at the row's end, where
+     the counts of All and Directory stand. The menu button takes no place of its own: it is
+     laid over the count's place and drawn only when the row is pointed at, reached with the
+     keyboard, or its menu is open; the count is not drawn while it is. Bulwark gives the
+     button a place beside the count (the row grew to the button's height and the count moved
+     in by its width) and keeps it drawn after a click anywhere in the row.
+
+     Without hover (touch) the button is always drawn at the row's end, and every count in
+     that pane stands one button's width in, so the column holds. */
+  :is(.border-e.bg-secondary, .flex-col.h-full.bg-secondary) div.group.w-full[class~="min-h-8"]:has(> button[aria-haspopup="menu"]) {
+    position: relative;
+    padding-inline-end: 0;
+  }
+  :is(.border-e.bg-secondary, .flex-col.h-full.bg-secondary) div.group.w-full[class~="min-h-8"]:has(> button[aria-haspopup="menu"]) > button:first-child {
+    padding-inline-end: 0.75rem;
+  }
+  :is(.border-e.bg-secondary, .flex-col.h-full.bg-secondary) div.group.w-full[class~="min-h-8"] > button:first-child > span.tabular-nums {
+    padding-inline-end: 0;
+  }
+  :is(.border-e.bg-secondary, .flex-col.h-full.bg-secondary) div.group.w-full[class~="min-h-8"]:not(:has(> button[aria-haspopup="menu"])) {
+    padding-inline-end: 0.75rem;
+  }
+  :is(.border-e.bg-secondary, .flex-col.h-full.bg-secondary) div.group.w-full[class~="min-h-8"] > button[aria-haspopup="menu"] {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: 0.25rem;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0;
+    translate: 0 -50%;
+    border-radius: var(--radius-sm);
+    opacity: 0;
+  }
+  :is(.border-e.bg-secondary, .flex-col.h-full.bg-secondary) div.group.w-full[class~="min-h-8"]:is(:hover, :has(:focus-visible)) > button[aria-haspopup="menu"],
+  :is(.border-e.bg-secondary, .flex-col.h-full.bg-secondary) div.group.w-full[class~="min-h-8"] > button[aria-haspopup="menu"][aria-expanded="true"] {
+    opacity: 1;
+  }
+  :is(.border-e.bg-secondary, .flex-col.h-full.bg-secondary) div.group.w-full[class~="min-h-8"]:has(> button[aria-haspopup="menu"]):is(:hover, :has(:focus-visible), :has(> button[aria-haspopup="menu"][aria-expanded="true"])) > button:first-child > span.tabular-nums {
+    visibility: hidden;
+  }
+  @media (hover: none), (pointer: coarse) {
+    :is(.border-e.bg-secondary, .flex-col.h-full.bg-secondary) div.group.w-full[class~="min-h-8"] > button[aria-haspopup="menu"] {
+      inset-inline-end: 0;
+      width: 2.75rem;
+      height: 2.75rem;
+      opacity: 1;
+    }
+    :is(.border-e.bg-secondary, .flex-col.h-full.bg-secondary) div.group.w-full[class~="min-h-8"]:has(> button[aria-haspopup="menu"]) > button:first-child > span.tabular-nums {
+      visibility: visible;
+    }
+    :is(.border-e.bg-secondary, .flex-col.h-full.bg-secondary):has(div.group > button[aria-haspopup="menu"]) button > span.text-xs.tabular-nums {
+      margin-inline-end: 2rem;
+    }
   }
 
   /* ════════ Panel heads: the entity block (1.12.0) ════════

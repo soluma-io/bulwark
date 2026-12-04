@@ -3,7 +3,7 @@
 What a Soluma plugin for [Bulwark Webmail](https://bulwarkmail.org) draws its own side panel with, so that the
 panel reads as one of Bulwark's in any theme: the Mail sidebar's section headings that fold, its row states and
 its resize handle, with Contacts' "+" menu in the header. Plain CSS and one small JavaScript module, no dependency,
-no build step. Version 2.0.0 (`CHANGELOG.md`), written
+no build step. Version 2.0.1 (`CHANGELOG.md`), written
 against Bulwark 1.22.1. Not made by or affiliated with Bulwark.
 
 A plugin's interface runs in a sandboxed frame. Bulwark's classes and a theme's component rules (its skin) stop at
@@ -86,6 +86,7 @@ and `attachResize(handle, { getWidth, setWidth, onEnd })`; the Chat plugin does 
 | `sp-tree`, `sp-parent`, `sp-children`, `sp-parent-link`, `sp-parent-toggle` | a parent item and its children, see "Parent items" below |
 | `sp-item-text`, `sp-item-line`, `sp-item-sub`, `sp-meta` | a row with two lines, for records (a booking with its time), not for menus, which are one line: its text block, a line, the quiet second line, a quiet note |
 | `sp-count`, `sp-dot`, `sp-badge` | an unread count (a plain number), the dot, a filled mark (a mention) |
+| `sp-item-wrap`, `sp-item-menu` | an item with a menu of its own: the three-dot button is laid over the count's place and drawn on hover, keyboard focus or while its menu is open (`aria-expanded="true"`); the row keeps an item's height and its count the one column. On touch the button is always drawn and the panel's counts stand one button in. Give the button `aria-haspopup="menu"` and an `aria-label` |
 | `sp-empty` | the "nothing here" line |
 | `sp-handle` | the resize handle, placed right after the panel |
 | `sp-stack`, `sp-detail`, `sp-back` | phones, a panel that is the content: on the root, on the content pane, and the back arrow at the start of the content's header |
