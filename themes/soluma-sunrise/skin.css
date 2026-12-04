@@ -1,4 +1,4 @@
-/* Soluma Sunrise 1.10.0 — skin.css
+/* Soluma Sunrise 1.11.0 — skin.css
    Component rules the tokens cannot express. Colours come from theme.css (--sol-*) and the
    manifest (--color-*, --soluma-*), so nothing here is written twice for dark.
 
@@ -173,10 +173,32 @@ body[data-theme-skin="soluma-sunrise"] {
     & > :is(a, button) {
       margin-block: 6px;
     }
+    /* Each entry is the box its own parts are placed in. Without this the hidden name
+       (placed out of the flow, below) belonged to the page, not to the row that scrolls: with
+       more apps than fit, the names of the entries scrolled out of sight made the whole page
+       as wide as the full row, and the page scrolled sideways. */
     :is(a, button) {
+      position: relative;
       gap: 0;
       min-height: 44px;
       padding-block: 0;
+    }
+    /* Settings stays put at the end while the other apps scroll: a short rule before it, as
+       the rail has above its last button, and the scrolling icons fade out as they reach it. */
+    & > [data-mobile-navigation-scroll] ~ :is(a, button)::before {
+      content: "";
+      position: absolute;
+      inset-block: 10px;
+      inset-inline-start: 0;
+      width: 1px;
+      background-color: var(--color-border);
+      pointer-events: none;
+    }
+    & > [data-mobile-navigation-scroll] {
+      mask-image: linear-gradient(to right, #000 calc(100% - 10px), transparent);
+    }
+    & > [data-mobile-navigation-scroll]:dir(rtl) {
+      mask-image: linear-gradient(to left, #000 calc(100% - 10px), transparent);
     }
     /* Bulwark lights the icon on hover only where a pointer can hover; under a finger too. */
     :is(a, button):is(:hover, :active) {
@@ -450,6 +472,292 @@ body[data-theme-skin="soluma-sunrise"] {
       }
     }
 
+    /* ════════ Parent items: a menu item with items inside it (1.11.0) ════════
+       A parent item looks like any menu item (the item font and size, its icon) with a
+       chevron after its name that is always drawn: down when open, to the side when
+       closed. Its children stand one step in (24 px: an icon and its gap, so a child's
+       icon is under the parent's name) and a quiet line runs down from the parent's icon
+       with a short elbow into each child; the last child ends it. Items directly under a
+       section header are not indented.
+
+       Two kinds, as Bulwark has them:
+       - A parent that only folds: an account (a shared mailbox's account in Mail, each
+         account where several are signed in, in Mail, Calendar and Contacts, and the
+         books an account shares in Contacts). Bulwark draws these with the markup of a
+         section header; here they are told apart by the person or share icon before
+         the name. A click anywhere on the row folds or opens it.
+       - A parent that is also a place: a Mail folder with folders inside, My files and
+         any Files folder with folders inside. The row opens the folder; its small
+         arrow button, moved after the name, folds it.
+
+       Depth. Files nests its lists, so a level is known. Mail's folder rows are flat
+       siblings: a row's depth is read from data-depth where Bulwark sets it (Soluma's
+       image does) and otherwise from the inline indent Bulwark computes (8 px + 12 per
+       level), for five levels. A row's own line and elbow are exact; in Mail, where an
+       upper level's line passes deeper rows, it is drawn as a plain line beside them.
+
+       --sol-nest-step  one indent step;  --sol-guide  the line's colour. */
+    --sol-nest-step: 24px;
+    --sol-guide: color-mix(in srgb, var(--color-foreground) 16%, transparent);
+
+    /* ── A parent that only folds: the account rows ── */
+    button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) {
+      gap: 0.5rem;
+    }
+    button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) > span:is(.font-semibold, .font-medium),
+    button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2)):is(:hover, :focus-visible) > span:is(.font-semibold, .font-medium) {
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+      font-weight: 400;
+      color: var(--color-foreground);
+    }
+    button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) > svg.tabler-icon:first-child {
+      margin-inline-start: -0.25rem;
+      opacity: 1;
+    }
+    button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) > svg:not(:first-child),
+    button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) > span > svg {
+      width: 1rem;
+      height: 1rem;
+      color: var(--color-muted-foreground);
+    }
+    button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) > span:has(> svg) {
+      display: flex;
+    }
+    /* What follows an account row is inside it: one level in, two where accounts nest. */
+    :is(div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user), button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2))) ~ * {
+      --sol-nest-base: 1;
+    }
+    :is(div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user), button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2))) ~ * :is(div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user), button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2))) ~ * {
+      --sol-nest-base: 2;
+    }
+    :is(div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user), button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2))) ~ * :is(div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user), button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right))) {
+      --sol-section-indent: calc(var(--sol-section-indent-app, 30px) + var(--sol-nest-step));
+    }
+
+    /* ── Mail: folder rows ── */
+    [data-testid="folder-row"] {
+      --sol-d: 0;
+      --sol-D: calc(var(--sol-nest-base, 0) + var(--sol-d));
+      position: relative;
+    }
+    [data-testid="folder-row"]:is([data-depth="1"], :not([data-depth]):has(> div[style*="padding-inline-start: 20px"])) { --sol-d: 1; }
+    [data-testid="folder-row"]:is([data-depth="2"], :not([data-depth]):has(> div[style*="padding-inline-start: 32px"])) { --sol-d: 2; }
+    [data-testid="folder-row"]:is([data-depth="3"], :not([data-depth]):has(> div[style*="padding-inline-start: 44px"])) { --sol-d: 3; }
+    [data-testid="folder-row"]:is([data-depth="4"], :not([data-depth]):has(> div[style*="padding-inline-start: 56px"])) { --sol-d: 4; }
+    [data-testid="folder-row"]:is([data-depth="5"], :not([data-depth]):has(> div[style*="padding-inline-start: 68px"])) { --sol-d: 5; }
+    [data-testid="folder-row"] > div:first-child[style*="padding-inline-start"] {
+      padding-inline-start: calc(8px + var(--sol-D) * var(--sol-nest-step)) !important;
+    }
+    /* A folder with folders inside: its arrow goes after the name and is always drawn.
+       The row still opens the folder; the arrow folds it. */
+    [data-testid="folder-row"]:has(> div > [data-testid="folder-expand-toggle"]) > div:first-child {
+      display: contents;
+    }
+    [data-testid="folder-row"] > div > [data-testid="folder-expand-toggle"] {
+      order: 1;
+      flex: none;
+      width: 1.25rem !important;
+      height: 1.25rem !important;
+      margin: 0 0 0 0.125rem !important;
+      border-radius: var(--radius-sm);
+    }
+    [data-testid="folder-row"] > div > [data-testid="folder-expand-toggle"]:dir(rtl) {
+      margin: 0 0.125rem 0 0 !important;
+    }
+    [data-testid="folder-row"]:has(> div > [data-testid="folder-expand-toggle"]) > button {
+      flex: 0 1 auto;
+      margin-inline-start: calc(28px + var(--sol-D) * var(--sol-nest-step));
+    }
+    [data-testid="folder-row"]:has(> div > [data-testid="folder-expand-toggle"]) > button > span.flex-1 {
+      flex: 0 1 auto;
+    }
+    [data-testid="folder-row"]:has(> div > [data-testid="folder-expand-toggle"]) > :is([data-testid="folder-counts"], [data-testid="subfolder-unread"], [data-testid="folder-row-menu"]) {
+      order: 2;
+    }
+    [data-testid="folder-row"]:has(> div > [data-testid="folder-expand-toggle"]) > [data-testid="folder-counts"],
+    [data-testid="folder-row"]:has(> div > [data-testid="folder-expand-toggle"]):not(:has(> [data-testid="folder-counts"])) > [data-testid="subfolder-unread"] {
+      margin-inline-start: auto;
+    }
+
+    /* The line. A row one level in or deeper draws its own piece: down from above to its
+       middle and an elbow to its icon (the last of its level), or straight through with a
+       tick (when a row as deep or deeper follows). */
+    [data-testid="folder-row"]:is([data-depth="1"], [data-depth="2"], [data-depth="3"], [data-depth="4"], [data-depth="5"])::after,
+    [data-testid="folder-row"]:not([data-depth]):has(> div[style*="padding-inline-start: 20px"], > div[style*="padding-inline-start: 32px"], > div[style*="padding-inline-start: 44px"], > div[style*="padding-inline-start: 56px"], > div[style*="padding-inline-start: 68px"])::after,
+    :is(div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user), button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2))) ~ [data-testid="folder-row"]::after,
+    :is(div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user), button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2))) ~ * [data-testid="folder-row"]::after {
+      content: "";
+      position: absolute;
+      inset-block: 0 50%;
+      inset-inline-start: calc(35px + (var(--sol-D) - 1) * var(--sol-nest-step));
+      width: 9px;
+      border-inline-start: 1px solid var(--sol-guide);
+      border-block-end: 1px solid var(--sol-guide);
+      border-end-start-radius: 5px;
+      pointer-events: none;
+    }
+    [data-testid="folder-row"]:is([data-depth="1"], :not([data-depth]):has(> div[style*="padding-inline-start: 20px"])):has(+ [data-testid="folder-row"][data-depth="1"], + [data-testid="folder-row"][data-depth="2"], + [data-testid="folder-row"][data-depth="3"], + [data-testid="folder-row"][data-depth="4"], + [data-testid="folder-row"][data-depth="5"], + [data-testid="folder-row"]:not([data-depth]) > div[style*="padding-inline-start: 20px"], + [data-testid="folder-row"]:not([data-depth]) > div[style*="padding-inline-start: 32px"], + [data-testid="folder-row"]:not([data-depth]) > div[style*="padding-inline-start: 44px"], + [data-testid="folder-row"]:not([data-depth]) > div[style*="padding-inline-start: 56px"], + [data-testid="folder-row"]:not([data-depth]) > div[style*="padding-inline-start: 68px"])::after,
+    [data-testid="folder-row"]:is([data-depth="2"], :not([data-depth]):has(> div[style*="padding-inline-start: 32px"])):has(+ [data-testid="folder-row"][data-depth="2"], + [data-testid="folder-row"][data-depth="3"], + [data-testid="folder-row"][data-depth="4"], + [data-testid="folder-row"][data-depth="5"], + [data-testid="folder-row"]:not([data-depth]) > div[style*="padding-inline-start: 32px"], + [data-testid="folder-row"]:not([data-depth]) > div[style*="padding-inline-start: 44px"], + [data-testid="folder-row"]:not([data-depth]) > div[style*="padding-inline-start: 56px"], + [data-testid="folder-row"]:not([data-depth]) > div[style*="padding-inline-start: 68px"])::after,
+    [data-testid="folder-row"]:is([data-depth="3"], :not([data-depth]):has(> div[style*="padding-inline-start: 44px"])):has(+ [data-testid="folder-row"][data-depth="3"], + [data-testid="folder-row"][data-depth="4"], + [data-testid="folder-row"][data-depth="5"], + [data-testid="folder-row"]:not([data-depth]) > div[style*="padding-inline-start: 44px"], + [data-testid="folder-row"]:not([data-depth]) > div[style*="padding-inline-start: 56px"], + [data-testid="folder-row"]:not([data-depth]) > div[style*="padding-inline-start: 68px"])::after,
+    [data-testid="folder-row"]:is([data-depth="4"], :not([data-depth]):has(> div[style*="padding-inline-start: 56px"])):has(+ [data-testid="folder-row"][data-depth="4"], + [data-testid="folder-row"][data-depth="5"], + [data-testid="folder-row"]:not([data-depth]) > div[style*="padding-inline-start: 56px"], + [data-testid="folder-row"]:not([data-depth]) > div[style*="padding-inline-start: 68px"])::after,
+    [data-testid="folder-row"]:is([data-depth="5"], :not([data-depth]):has(> div[style*="padding-inline-start: 68px"])):has(+ [data-testid="folder-row"][data-depth="5"], + [data-testid="folder-row"]:not([data-depth]) > div[style*="padding-inline-start: 68px"])::after,
+    :is(div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user), button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2))) ~ [data-testid="folder-row"]:has(+ [data-testid="folder-row"])::after,
+    :is(div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user), button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2))) ~ * [data-testid="folder-row"]:is([data-depth="0"], :not([data-depth]):has(> div[style*="padding-inline-start: 8px"])):has(+ [data-testid="folder-row"])::after {
+      inset-block: 0;
+      border-block-end: 0;
+      border-end-start-radius: 0;
+      background: linear-gradient(var(--sol-guide), var(--sol-guide)) no-repeat 0 50% / 100% 1px;
+    }
+    /* The lines of the levels above it, passing by. */
+    [data-testid="folder-row"]:is([data-depth="1"], [data-depth="2"], [data-depth="3"], [data-depth="4"], [data-depth="5"])::before,
+    [data-testid="folder-row"]:not([data-depth]):has(> div[style*="padding-inline-start: 20px"], > div[style*="padding-inline-start: 32px"], > div[style*="padding-inline-start: 44px"], > div[style*="padding-inline-start: 56px"], > div[style*="padding-inline-start: 68px"])::before,
+    :is(div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user), button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2))) ~ [data-testid="folder-row"]::before,
+    :is(div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user), button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2))) ~ * [data-testid="folder-row"]::before {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 35px;
+      width: calc((var(--sol-D) - 1) * var(--sol-nest-step));
+      background: repeating-linear-gradient(to right, var(--sol-guide) 0 1px, transparent 1px var(--sol-nest-step));
+      pointer-events: none;
+    }
+    [data-testid="folder-row"]:is([data-depth="1"], [data-depth="2"], [data-depth="3"], [data-depth="4"], [data-depth="5"]):dir(rtl)::before,
+    [data-testid="folder-row"]:not([data-depth]):has(> div[style*="padding-inline-start: 20px"], > div[style*="padding-inline-start: 32px"], > div[style*="padding-inline-start: 44px"], > div[style*="padding-inline-start: 56px"], > div[style*="padding-inline-start: 68px"]):dir(rtl)::before,
+    :is(div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user), button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2))) ~ [data-testid="folder-row"]:dir(rtl)::before,
+    :is(div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user), button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2))) ~ * [data-testid="folder-row"]:dir(rtl)::before {
+      background: repeating-linear-gradient(to left, var(--sol-guide) 0 1px, transparent 1px var(--sol-nest-step));
+    }
+    /* The folded folder strip has no indent and so no line. */
+    [data-testid="folder-row"]:not(:has(> div:first-child[style*="padding-inline-start"]))::before,
+    [data-testid="folder-row"]:not(:has(> div:first-child[style*="padding-inline-start"]))::after {
+      content: none;
+    }
+
+    /* ── Files: the folder tree ── */
+    [role="listitem"]:has(> div[style*="padding-inline-start"]) {
+      --sol-d: 1;
+      position: relative;
+    }
+    [role="listitem"] [role="listitem"]:has(> div[style*="padding-inline-start"]) { --sol-d: 2; }
+    [role="listitem"] [role="listitem"] [role="listitem"]:has(> div[style*="padding-inline-start"]) { --sol-d: 3; }
+    [role="listitem"] [role="listitem"] [role="listitem"] [role="listitem"]:has(> div[style*="padding-inline-start"]) { --sol-d: 4; }
+    [role="listitem"] [role="listitem"] [role="listitem"] [role="listitem"] [role="listitem"]:has(> div[style*="padding-inline-start"]) { --sol-d: 5; }
+    [role="listitem"] [role="listitem"] [role="listitem"] [role="listitem"] [role="listitem"] [role="listitem"]:has(> div[style*="padding-inline-start"]) { --sol-d: 6; }
+    nav > div > div[style*="padding-inline-start: 12px"]:first-child {
+      --sol-d: 0;
+    }
+    :is([role="listitem"] > div[style*="padding-inline-start"], nav > div > div[style*="padding-inline-start: 12px"]:first-child) {
+      position: relative;
+      padding-inline-start: calc(26px + var(--sol-d) * var(--sol-nest-step)) !important;
+    }
+    :is([role="listitem"] > div[style*="padding-inline-start"], nav > div > div[style*="padding-inline-start: 12px"]:first-child) > span[class~="w-3.5"]:first-child {
+      display: none;
+    }
+    :is([role="listitem"] > div[style*="padding-inline-start"], nav > div > div[style*="padding-inline-start: 12px"]:first-child) > button[aria-expanded]:first-child {
+      order: 1;
+      flex: none;
+      width: 1.25rem;
+      height: 1.25rem;
+      margin: 0;
+      margin-inline-start: -0.375rem;
+    }
+    :is([role="listitem"] > div[style*="padding-inline-start"], nav > div > div[style*="padding-inline-start: 12px"]:first-child) > button[aria-expanded]:first-child > svg {
+      width: 0.75rem;
+      height: 0.75rem;
+    }
+    :is([role="listitem"] > div[style*="padding-inline-start"], nav > div > div[style*="padding-inline-start: 12px"]:first-child) > button.flex-1 {
+      flex: 0 1 auto;
+    }
+    /* Trash stands on the same line as My files. */
+    nav button[style*="padding-inline-start: 12px"] {
+      padding-inline-start: 26px !important;
+    }
+    nav button[style*="padding-inline-start: 12px"] > span[class~="w-3.5"]:first-child {
+      display: none;
+    }
+    /* The line: each folder in a list carries its level's line past itself and what is
+       inside it; the last one stops at its own row with the elbow. */
+    [role="listitem"]:has(> div[style*="padding-inline-start"]):not(:last-child)::before {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: calc(33px + (var(--sol-d) - 1) * var(--sol-nest-step));
+      width: 1px;
+      background: var(--sol-guide);
+      pointer-events: none;
+    }
+    [role="listitem"] > div[style*="padding-inline-start"]::after {
+      content: "";
+      position: absolute;
+      inset-block: 0 50%;
+      inset-inline-start: calc(33px + (var(--sol-d) - 1) * var(--sol-nest-step));
+      width: 9px;
+      border-block-end: 1px solid var(--sol-guide);
+      pointer-events: none;
+    }
+    [role="listitem"]:last-child > div[style*="padding-inline-start"]::after {
+      border-inline-start: 1px solid var(--sol-guide);
+      border-end-start-radius: 5px;
+    }
+
+    /* ── Contacts and Calendar: what an account row holds ──
+       The books an account shares follow its row; with several accounts signed in the
+       books (Contacts) or calendars (Calendar) are in a block after it. */
+    div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) ~ div.group.w-full[class~="min-h-8"],
+    div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) + div.ps-2 div.group.w-full[class~="min-h-8"] {
+      position: relative;
+      padding-inline-start: calc(12px + var(--sol-nest-step));
+    }
+    div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) + div.ps-2 {
+      padding-inline-start: 0;
+    }
+    div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) + div.ps-2 div.px-3[class~="py-0.5"] {
+      padding-inline-start: calc(12px + var(--sol-nest-step));
+    }
+    div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) ~ div.group.w-full[class~="min-h-8"]::after,
+    div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) + div.ps-2 div.group.w-full[class~="min-h-8"]::after {
+      content: "";
+      position: absolute;
+      inset-block: 0 50%;
+      inset-inline-start: 19px;
+      width: 9px;
+      border-inline-start: 1px solid var(--sol-guide);
+      border-block-end: 1px solid var(--sol-guide);
+      border-end-start-radius: 5px;
+      pointer-events: none;
+    }
+    div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) ~ div.group.w-full[class~="min-h-8"]:has(+ div.group.w-full)::after {
+      inset-block: 0;
+      border-block-end: 0;
+      border-end-start-radius: 0;
+      background: linear-gradient(var(--sol-guide), var(--sol-guide)) no-repeat 0 50% / 100% 1px;
+    }
+    /* Calendar's block after an account row: one step in, the line beside it. */
+    button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2)) + div[class~="mt-1"] {
+      position: relative;
+      margin-block-start: 0;
+      padding-inline-start: calc(var(--sol-nest-step) - 8px);
+    }
+    button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2)) + div[class~="mt-1"]::before,
+    div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) + div.ps-2::before {
+      content: "";
+      position: absolute;
+      inset-block: 0 1rem;
+      inset-inline-start: 19px;
+      width: 1px;
+      background: var(--sol-guide);
+      pointer-events: none;
+    }
+    div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) + div.ps-2 {
+      position: relative;
+    }
+    @media (forced-colors: active) {
+      & {
+        --sol-guide: CanvasText;
+      }
+    }
+
     /* Settings names its groups (Mail, Apps) in a bare span; nothing folds there. The
        same name on a box of that pane's rows (36 px, 12 px in). */
     div.px-3.pb-1:has(> span[class~="text-[0.6875rem]"].font-semibold.text-muted-foreground:only-child) {
@@ -548,6 +856,16 @@ body[data-theme-skin="soluma-sunrise"] {
   }
   [data-testid="folder-row"][data-selected="true"] > button.bg-accent {
     background-color: transparent;
+  }
+
+  /* The folded folder pane's counters (and its dot) are the rail's: the middle step of the
+     Sunrise with a Graphite numeral in Mono, not an ink bubble. */
+  [data-testid="folder-row"] [data-testid="folded-unread"] {
+    background-color: var(--soluma-amber);
+    background-image: var(--soluma-step-2);
+    color: var(--soluma-graphite);
+    font-family: var(--font-mono);
+    font-weight: 600;
   }
 
   /* Counts are numerals in Mono. */

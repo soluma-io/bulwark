@@ -1,5 +1,21 @@
 # Side panel kit: changes
 
+## 1.6.0 (2026-12-03)
+
+- **Parent items.** A menu item that holds items: `sp-tree` around a `sp-parent` row and its `sp-children`. The
+  parent looks like any item, with a chevron after its name that is always drawn (down when open, to the side when
+  closed). Children stand one step in (24 px) with a quiet line down from the parent's icon and an elbow into each
+  child. In any theme.
+- Two forms: a parent that only folds (the row is the toggle), and a parent that is also a place (`sp-parent-link`
+  opens it, `sp-parent-toggle` after the name folds it).
+- `sidepanel.js`: `attachTree(root, { folded, onChange })` and `setTreeOpen(tree, open)`; `mountPanel` wires the
+  trees of a panel and keeps what is folded with the folded sections.
+- The demo has a nested section; the test checks it under every theme.
+
+Why: Cameron, 2026-12-03, with the CRM's "Automations" as the model: "This is the pattern for menu items that
+contain nested items. Parent item has always visible carrot." The same pattern is in the theme (Soluma Sunrise
+1.11.0) for Bulwark's own side panes.
+
 ## 1.5.0 (2026-12-03)
 
 - **The section header, Soluma's standard.** Under Soluma Sunrise a section heading is quiet at rest (the name in

@@ -1,4 +1,4 @@
-// Side panel kit 1.5.0 for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
+// Side panel kit 1.6.0 for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The behaviour that goes with sidepanel.css, with no dependency and no framework:
@@ -10,6 +10,7 @@
 //   attachDrawer(panel)     on a phone, a panel of filters: a flyout, as Bulwark's sidebars are
 //   mountPanel(root, …)     both of the above for a panel written as plain HTML
 //   chevrons()              the two chevron glyphs of a section heading
+//   attachTree(root)        parent items (.sp-tree): chevrons, aria-expanded, fold on click
 //   watchSkin(root)         the one theme skin the kit knows (Soluma Sunrise), recognised and applied
 // A plugin drawn with React uses panelStore and attachResize and keeps its own state; one
 // drawn as plain DOM calls mountPanel.
@@ -26,7 +27,7 @@ export const WIDTH_MAX = 400;
 export const WIDTH_DEFAULT = 256;
 /** One arrow key press (resize-handle.tsx:35). */
 export const KEYBOARD_STEP = 10;
-export const KIT_VERSION = '1.5.0';
+export const KIT_VERSION = '1.6.0';
 
 const WIDTH_KEY = 'width';
 const FOLDED_KEY = 'folded';
@@ -548,6 +549,56 @@ export function setSectionOpen(section, open) {
   if (body) body.hidden = !open;
 }
 
+/** Folds or opens one parent item's markup: aria-expanded on its toggle and the children's hidden. */
+export function setTreeOpen(tree, open) {
+  const toggle = tree.querySelector(':scope > .sp-parent > .sp-parent-toggle') || tree.querySelector(':scope > .sp-parent');
+  const kids = tree.querySelector(':scope > .sp-children');
+  if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (kids) kids.hidden = !open;
+}
+
+/**
+ * Wires the parent items inside root (see sidepanel.css "A parent item and its children"):
+ * each .sp-tree gets its chevrons (after the name, or in its .sp-parent-toggle), aria-expanded and
+ * aria-controls, and a click on the toggle folds or opens it. A parent with a .sp-parent-toggle is
+ * a place: its .sp-parent-link is left alone. `folded` is a Set of the folded ids
+ * (`tree:<data-sp-tree>`), changed in place; `onChange(folded)` is called after each change.
+ * A tree without data-sp-tree folds too, but is not kept. Returns a function that unwires.
+ */
+export function attachTree(root, { folded = new Set(), onChange, name = 'main' } = {}) {
+  const doc = root.ownerDocument;
+  const offs = [];
+  [...root.querySelectorAll('.sp-tree')].forEach((tree, nth) => {
+    const row = tree.querySelector(':scope > .sp-parent');
+    const kids = tree.querySelector(':scope > .sp-children');
+    if (!row) return;
+    const own = row.querySelector(':scope > .sp-parent-toggle');
+    const toggle = own || row;
+    if (!toggle.querySelector(':scope > .sp-chevron')) {
+      const pair = chevrons(doc);
+      const label = own ? null : row.querySelector(':scope > .sp-item-label');
+      if (label) label.after(...pair); else toggle.append(...pair);
+    }
+    const id = tree.dataset.spTree ? `tree:${tree.dataset.spTree}` : null;
+    if (kids) {
+      if (!kids.id) kids.id = `sp-kids-${name}-${tree.dataset.spTree || nth}`.replace(/[^A-Za-z0-9_-]/g, '_');
+      toggle.setAttribute('aria-controls', kids.id);
+    }
+    setTreeOpen(tree, !(id && folded.has(id)));
+    const onClick = () => {
+      const open = toggle.getAttribute('aria-expanded') !== 'true';
+      setTreeOpen(tree, open);
+      if (id) {
+        if (open) folded.delete(id); else folded.add(id);
+        onChange?.(folded);
+      }
+    };
+    toggle.addEventListener('click', onClick);
+    offs.push(() => toggle.removeEventListener('click', onClick));
+  });
+  return () => { for (const off of offs) off(); };
+}
+
 /**
  * A panel written as plain HTML, wired up:
  *
@@ -603,6 +654,8 @@ export async function mountPanel(root, { api, name = 'main', label, min = WIDTH_
     toggle.addEventListener('click', onClick);
     offs.push(() => toggle.removeEventListener('click', onClick));
   }
+
+  offs.push(attachTree(root, { folded, name, onChange: (set) => { store.saveFolded(set); } }));
 
   const add = root.querySelector('.sp-head-action[data-sp-menu]');
   const addMenu = add && root.ownerDocument.getElementById(add.dataset.spMenu);
