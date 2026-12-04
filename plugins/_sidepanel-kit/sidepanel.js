@@ -1,4 +1,4 @@
-// Side panel kit 1.6.1 for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
+// Shell kit 2.0.0 (the side panel kit, grown) for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The behaviour that goes with sidepanel.css, with no dependency and no framework:
@@ -12,6 +12,12 @@
 //   chevrons()              the two chevron glyphs of a section heading
 //   attachTree(root)        parent items (.sp-tree): chevrons, aria-expanded, fold on click
 //   watchSkin(root)         the one theme skin the kit knows (Soluma Sunrise), recognised and applied
+// The shell (2.0), for a whole plugin page (.sp-shell):
+//   shellStore(api, name)   the widths of the panel, the list and the sheet, and what is folded
+//   watchLayout(root, fn)   wide, medium or phone, from the frame's own width; data-sp-layout on the root
+//   attachList(list, …)     a list of rows: open, the arrow keys, picking several, the bulk bar
+//   attachSheet(sheet, …)   the sheet: opened by its icon buttons, Escape, the focus, pressed state
+//   mountShell(root, …)     all of it for a page written as plain HTML
 // A plugin drawn with React uses panelStore and attachResize and keeps its own state; one
 // drawn as plain DOM calls mountPanel.
 //
@@ -27,7 +33,7 @@ export const WIDTH_MAX = 400;
 export const WIDTH_DEFAULT = 256;
 /** One arrow key press (resize-handle.tsx:35). */
 export const KEYBOARD_STEP = 10;
-export const KIT_VERSION = '1.6.1';
+export const KIT_VERSION = '2.0.0';
 
 const WIDTH_KEY = 'width';
 const FOLDED_KEY = 'folded';
@@ -78,10 +84,12 @@ export function panelStore(api, name = 'main') {
  *   min, max, fallback  the limits and the width a double-click goes back to
  *   maxFor()          optional: a tighter max for now (the room the frame has), in px
  *   label             the separator's name for screen readers ("Resize conversations")
+ *   edge              'end' (the default): the handle is after the pane, as the panel's. 'start': the handle is
+ *                     before the pane (the sheet's), so a move towards the start widens it (kit 2.0)
  * The handle gets role="separator", tabindex="0" and the size as its value. Returns a
  * function that takes it all off again.
  */
-export function attachResize(handle, { getWidth, setWidth, onEnd, min = WIDTH_MIN, max = WIDTH_MAX, fallback = WIDTH_DEFAULT, maxFor, label } = {}) {
+export function attachResize(handle, { getWidth, setWidth, onEnd, min = WIDTH_MIN, max = WIDTH_MAX, fallback = WIDTH_DEFAULT, maxFor, label, edge = 'end' } = {}) {
   const doc = handle.ownerDocument;
   const view = doc.defaultView;
   let pointer = null;
@@ -93,7 +101,7 @@ export function attachResize(handle, { getWidth, setWidth, onEnd, min = WIDTH_MI
     return Number.isFinite(room) ? Math.max(min, Math.min(max, room)) : max;
   };
   // In a right-to-left page the panel is on the right: a move to the left widens it.
-  const sign = () => (view.getComputedStyle(handle).direction === 'rtl' ? -1 : 1);
+  const sign = () => (view.getComputedStyle(handle).direction === 'rtl' ? -1 : 1) * (edge === 'start' ? -1 : 1);
   const describe = (width) => {
     handle.setAttribute('aria-valuenow', String(Math.round(width)));
     handle.setAttribute('aria-valuemin', String(min));
@@ -692,5 +700,347 @@ export async function mountPanel(root, { api, name = 'main', label, min = WIDTH_
     folded: () => new Set(folded),
     drawer: () => drawer,
     destroy: () => { for (const off of offs) off(); },
+  };
+}
+
+// == The shell (kit 2.0) ==
+
+/** The secondary panel's limits and default: Mail's message list (stores/ui-store.ts:12-14). */
+export const LIST_MIN = 240;
+export const LIST_MAX = 600;
+export const LIST_DEFAULT = 384;
+/** The sheet's: Twenty's side panel (v2.65.1 SIDE_PANEL_CONSTRAINTS). */
+export const SHEET_MIN = 320;
+export const SHEET_MAX = 600;
+export const SHEET_DEFAULT = 400;
+/** The main view keeps this much; below it the list lends width, then the sheet lies over the page. */
+export const MAIN_MIN = 400;
+/** From this frame width up the panel is beside the page; below it (and above the phone width) it is a drawer. */
+export const WIDE_FROM = 1100;
+
+/**
+ * The shell's kept state, on top of panelStore (same keys for the panel's width and what is folded):
+ * `sidepanel:<name>:list` and `sidepanel:<name>:sheet` are the two other widths.
+ */
+export function shellStore(api, name = 'main') {
+  const panel = panelStore(api, name);
+  const storage = api && api.storage;
+  const key = (k) => `sidepanel:${name}:${k}`;
+  const num = async (k, limits) => {
+    try {
+      const v = storage ? await storage.get(key(k)) : null;
+      return typeof v === 'number' && Number.isFinite(v) ? clampWidth(v, limits) : null;
+    } catch { return null; }
+  };
+  const set = async (k, value) => {
+    try { if (storage) await storage.set(key(k), Math.round(value)); } catch { /* kept for this visit only */ }
+  };
+  return {
+    ...panel,
+    /** { width, folded, list, sheet }: each width is null when none was kept. */
+    async load(limits) {
+      const [base, list, sheet] = await Promise.all([
+        panel.load(limits),
+        num('list', { min: LIST_MIN, max: LIST_MAX, fallback: LIST_DEFAULT }),
+        num('sheet', { min: SHEET_MIN, max: SHEET_MAX, fallback: SHEET_DEFAULT }),
+      ]);
+      return { ...base, list, sheet };
+    },
+    saveList: (width) => set('list', width),
+    saveSheet: (width) => set('sheet', width),
+  };
+}
+
+/** 'phone', 'medium' or 'wide' for a frame this many px wide. */
+export function layoutFor(width) {
+  if (width < PHONE_BELOW) return 'phone';
+  return width < WIDE_FROM ? 'medium' : 'wide';
+}
+
+/**
+ * Keeps data-sp-layout on `root` in step with the root's own width (a frame is narrower than the
+ * window: the webmail's rail and its side panel take their share) and calls fn(layout) on every
+ * change. Returns a function that stops it.
+ */
+export function watchLayout(root, fn) {
+  const view = root.ownerDocument.defaultView;
+  let last = null;
+  const look = () => {
+    const layout = layoutFor(root.getBoundingClientRect().width || view.innerWidth);
+    if (layout === last) return;
+    last = layout;
+    root.dataset.spLayout = layout;
+    if (fn) fn(layout);
+  };
+  const ro = typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(look) : null;
+  if (ro) ro.observe(root); else view.addEventListener('resize', look);
+  look();
+  return () => { if (ro) ro.disconnect(); else view.removeEventListener('resize', look); };
+}
+
+/**
+ * A list of rows (.sp-list holding .sp-row elements, each with data-id).
+ *   onOpen(id, row)     a row was opened: a click, or Enter on it. The row gets aria-selected.
+ *   onSelect(ids)       the ticked rows changed (a list of ids). With none, the list head is back.
+ * Up and Down move between rows, Home and End go to the ends. Ctrl or Cmd with a click ticks a
+ * row, Shift with a click ticks the range from the row opened or ticked last; so does a row's own
+ * tick box (.sp-check). While any row is ticked the list has data-picking="true", the head
+ * (.sp-list-head) is hidden and the bulk bar (.sp-list-bulk) shown, with the number in its
+ * [data-sp-picked]; a [data-sp-clear] in it unticks all, a .sp-check in the head ticks all.
+ * Returns { open(id), picked(), clear(), detach() }.
+ */
+export function attachList(list, { onOpen, onSelect } = {}) {
+  const rows = () => [...list.querySelectorAll('.sp-row[data-id]')];
+  const head = list.querySelector('.sp-list-head');
+  const bulk = list.querySelector('.sp-list-bulk');
+  const all = head ? head.querySelector('.sp-check') : null;
+  let anchor = null;
+  const picked = () => rows().filter((r) => r.dataset.checked === 'true').map((r) => r.dataset.id);
+  const tell = () => {
+    const ids = picked();
+    const some = ids.length > 0;
+    if (some) list.dataset.picking = 'true'; else delete list.dataset.picking;
+    if (bulk) {
+      bulk.hidden = !some;
+      if (head) head.hidden = some;
+      const count = bulk.querySelector('[data-sp-picked]');
+      if (count) count.textContent = String(ids.length);
+    }
+    if (all) { all.checked = some && ids.length === rows().length; all.indeterminate = some && !all.checked; }
+    if (onSelect) onSelect(ids);
+  };
+  const tick = (row, on) => {
+    if (on) row.dataset.checked = 'true'; else delete row.dataset.checked;
+    const box = row.querySelector(':scope > .sp-check');
+    if (box) box.checked = on;
+  };
+  const open = (id) => {
+    const row = rows().find((r) => r.dataset.id === id);
+    for (const other of rows()) other.setAttribute('aria-selected', other === row ? 'true' : 'false');
+    if (row) { anchor = row; if (onOpen) onOpen(id, row); }
+  };
+  const clear = () => { for (const r of rows()) tick(r, false); tell(); };
+  const range = (to) => {
+    const list_ = rows();
+    const a = Math.max(0, list_.indexOf(anchor));
+    const b = list_.indexOf(to);
+    for (const r of list_.slice(Math.min(a, b), Math.max(a, b) + 1)) tick(r, true);
+  };
+  const onClick = (e) => {
+    if (e.target.closest('[data-sp-clear]')) { clear(); return; }
+    if (all && e.target === all) { for (const r of rows()) tick(r, all.checked); tell(); return; }
+    const row = e.target.closest('.sp-row[data-id]');
+    if (!row || !list.contains(row)) return;
+    if (e.target.closest('.sp-row-actions')) return;
+    const box = e.target.closest('.sp-check');
+    if (box || e.ctrlKey || e.metaKey) {
+      if (e.shiftKey) range(row); else tick(row, box ? box.checked : row.dataset.checked !== 'true');
+      anchor = row;
+      tell();
+      return;
+    }
+    if (e.shiftKey) { range(row); tell(); return; }
+    open(row.dataset.id);
+  };
+  const onKeyDown = (e) => {
+    const row = e.target.closest('.sp-row[data-id]');
+    if (!row || e.target !== row) return;
+    const list_ = rows();
+    const at = list_.indexOf(row);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: list_.length - 1 }[e.key];
+    if (to !== undefined) {
+      e.preventDefault();
+      list_[Math.max(0, Math.min(list_.length - 1, to))]?.focus();
+    } else if ((e.key === 'Enter' || e.key === ' ') && row.tagName !== 'BUTTON') {
+      e.preventDefault();
+      open(row.dataset.id);
+    } else if (e.key === 'Escape' && picked().length) {
+      e.stopPropagation();
+      clear();
+    }
+  };
+  list.addEventListener('click', onClick);
+  list.addEventListener('keydown', onKeyDown);
+  if (bulk) bulk.hidden = true;
+  return {
+    open,
+    picked,
+    clear,
+    detach: () => { list.removeEventListener('click', onClick); list.removeEventListener('keydown', onKeyDown); },
+  };
+}
+
+/**
+ * The sheet (.sp-sheet inside a .sp-shell). It is opened only by an icon button that shows what it
+ * opens: `open(opener)` takes that button, which is pressed (aria-pressed) while the sheet is
+ * open; the same button again, the collapse button in the sheet's head ([data-sp-sheet-close]),
+ * Escape, and on a medium frame a click on the dimmed page close it. The focus goes into the
+ * sheet when it opens and back to the opener when it closes. Closed, it is not drawn.
+ * `onChange(open, opener)` is told of every change. Returns { open(opener), close(), toggle(opener),
+ * isOpen(), detach() }.
+ */
+export function attachSheet(sheet, { onChange } = {}) {
+  const doc = sheet.ownerDocument;
+  const shell = sheet.closest('.sp-shell') || sheet.parentElement;
+  let opener = null;
+  let scrim = shell.querySelector(':scope > .sp-shell-scrim');
+  if (!scrim) {
+    scrim = doc.createElement('div');
+    scrim.className = 'sp-shell-scrim';
+    scrim.setAttribute('aria-hidden', 'true');
+    sheet.before(scrim);
+  }
+  const isOpen = () => sheet.dataset.open === 'true';
+  const press = (on) => { if (opener) opener.setAttribute('aria-pressed', on ? 'true' : 'false'); };
+  const close = () => {
+    if (!isOpen()) return;
+    sheet.dataset.open = 'false';
+    delete shell.dataset.spSheet;
+    press(false);
+    const back = opener;
+    opener = null;
+    if (back && doc.contains(back) && back.getClientRects().length > 0) back.focus();
+    if (onChange) onChange(false, back);
+  };
+  const open = (from) => {
+    if (isOpen() && from && from !== opener) press(false);
+    opener = from || opener || null;
+    sheet.dataset.open = 'true';
+    shell.dataset.spSheet = 'open';
+    press(true);
+    const first = sheet.querySelector('[data-sp-sheet-close]') || sheet.querySelector(FOCUSABLE);
+    if (first) first.focus();
+    if (onChange) onChange(true, opener);
+  };
+  const toggle = (from) => { if (isOpen() && (!from || from === opener)) close(); else open(from); };
+  const onKeyDown = (e) => {
+    if (e.key !== 'Escape' || !isOpen() || e.defaultPrevented) return;
+    // A menu that is open inside the sheet closes first (its own handler stops the key).
+    e.preventDefault();
+    close();
+  };
+  const onClick = (e) => { if (e.target.closest('[data-sp-sheet-close]')) close(); };
+  sheet.addEventListener('keydown', onKeyDown);
+  sheet.addEventListener('click', onClick);
+  scrim.addEventListener('click', close);
+  if (!isOpen()) sheet.dataset.open = 'false';
+  return {
+    open, close, toggle, isOpen,
+    detach: () => {
+      sheet.removeEventListener('keydown', onKeyDown);
+      sheet.removeEventListener('click', onClick);
+      scrim.removeEventListener('click', close);
+    },
+  };
+}
+
+/**
+ * A whole plugin page written as plain HTML with the kit's classes (see README, "The shell"):
+ * the panel as mountPanel does it (kept width, folded sections, parent items, the "+" menu), plus
+ * the account menu of the head (.sp-account[data-sp-menu]), the layout from the frame's width, the
+ * panel as a drawer on a medium frame and on a phone (opened by any [data-sp-menu-button]), the
+ * list's and the sheet's kept widths and handles (.sp-handle--list, .sp-handle--sheet), the list
+ * (attachList) and the sheet (attachSheet; any [data-sp-sheet-open] button opens it, as its icon).
+ * On a phone a row that opens shows the main view (data-sp-view="detail"); [data-sp-back] returns.
+ * Options: api, name, labels { panel, list, sheet }, onOpen(id, row), onSelect(ids), skin.
+ * Returns { panel, list, sheet, layout(), showDetail(on), destroy() }.
+ */
+export async function mountShell(root, { api, name = 'main', labels = {}, onOpen, onSelect, skin = true } = {}) {
+  const doc = root.ownerDocument;
+  const offs = [];
+  const store = shellStore(api, name);
+  const kept = await store.load();
+  const panelEl = root.querySelector(':scope > .sp-panel');
+  const listEl = root.querySelector('.sp-list');
+  const sheetEl = root.querySelector(':scope > .sp-sheet');
+
+  const panel = panelEl ? await mountPanel(root, { api, name, label: labels.panel, skin }) : null;
+  if (panel) offs.push(panel.destroy);
+  else if (skin) offs.push(watchSkin(root));
+
+  const account = root.querySelector('.sp-account[data-sp-menu]');
+  const accountMenu = account && doc.getElementById(account.dataset.spMenu);
+  if (account && accountMenu) offs.push(attachMenu(account, accountMenu).detach);
+
+  // The list's width: kept, dragged at its end edge.
+  let listWidth = kept.list ?? LIST_DEFAULT;
+  const showList = (px) => { listWidth = px; listEl.style.setProperty('--sp-list-width', `${px}px`); };
+  const listHandle = root.querySelector('.sp-handle.sp-handle--list');
+  if (listEl) {
+    showList(listWidth);
+    if (listHandle) {
+      offs.push(attachResize(listHandle, {
+        getWidth: () => listEl.getBoundingClientRect().width,
+        setWidth: showList,
+        onEnd: (px) => { store.saveList(px); },
+        min: LIST_MIN, max: LIST_MAX, fallback: LIST_DEFAULT, label: labels.list,
+        maxFor: () => listEl.parentElement.getBoundingClientRect().width - MAIN_MIN,
+      }));
+    }
+  }
+
+  // The sheet: kept width, dragged at its start edge; over the page where there is no room beside it.
+  let sheetWidth = kept.sheet ?? SHEET_DEFAULT;
+  const showSheet = (px) => { sheetWidth = px; sheetEl.style.setProperty('--sp-sheet-width', `${px}px`); };
+  const room = () => {
+    if (!sheetEl) return;
+    const need = (panelEl && !panelEl.classList.contains('sp-drawer') ? panelEl.getBoundingClientRect().width : 0) + (listEl ? LIST_MIN : 0) + MAIN_MIN + sheetWidth;
+    if (root.dataset.spLayout === 'wide' && root.getBoundingClientRect().width < need) root.dataset.spOver = 'true'; else delete root.dataset.spOver;
+  };
+  let sheet = null;
+  if (sheetEl) {
+    showSheet(sheetWidth);
+    sheet = attachSheet(sheetEl, { onChange: room });
+    offs.push(sheet.detach);
+    const sheetHandle = root.querySelector(':scope > .sp-handle.sp-handle--sheet');
+    if (sheetHandle) {
+      offs.push(attachResize(sheetHandle, {
+        getWidth: () => sheetWidth,
+        setWidth: (px) => { showSheet(px); room(); },
+        onEnd: (px) => { store.saveSheet(px); },
+        min: SHEET_MIN, max: SHEET_MAX, fallback: SHEET_DEFAULT, label: labels.sheet, edge: 'start',
+      }));
+    }
+    const onOpener = (e) => {
+      const button = e.target.closest('[data-sp-sheet-open]');
+      if (button && root.contains(button)) sheet.toggle(button);
+    };
+    root.addEventListener('click', onOpener);
+    offs.push(() => root.removeEventListener('click', onOpener));
+  }
+
+  // On a phone: the list, then the main view over it.
+  const showDetail = (on) => { if (on) root.dataset.spView = 'detail'; else delete root.dataset.spView; };
+  const onBack = (e) => { if (e.target.closest('[data-sp-back]')) showDetail(false); };
+  root.addEventListener('click', onBack);
+  offs.push(() => root.removeEventListener('click', onBack));
+
+  const list = listEl ? attachList(listEl, { onOpen: (id, row) => { showDetail(true); if (onOpen) onOpen(id, row); }, onSelect }) : null;
+  if (list) offs.push(list.detach);
+
+  // The panel beside the page on a wide frame, a drawer on a medium one and on a phone.
+  let drawer = null;
+  const onMenuButton = (e) => { if (drawer && e.target.closest('[data-sp-menu-button]')) drawer.open(); };
+  const onPick = (e) => { if (drawer && e.target.closest('.sp-item:not(.sp-parent)')) drawer.close(); };
+  root.addEventListener('click', onMenuButton);
+  if (panelEl) panelEl.addEventListener('click', onPick);
+  offs.push(() => { root.removeEventListener('click', onMenuButton); if (panelEl) panelEl.removeEventListener('click', onPick); });
+  let layout = 'wide';
+  offs.push(watchLayout(root, (next) => {
+    layout = next;
+    if (panelEl) {
+      if (next !== 'wide' && !drawer) drawer = attachDrawer(panelEl);
+      else if (next === 'wide' && drawer) { drawer.detach(); drawer = null; }
+    }
+    room();
+  }));
+  offs.push(() => { drawer?.detach(); drawer = null; });
+
+  return {
+    panel, list, sheet,
+    layout: () => layout,
+    drawer: () => drawer,
+    showDetail,
+    destroy: () => { for (const off of offs.reverse()) off(); },
   };
 }

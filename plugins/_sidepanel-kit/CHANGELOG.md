@@ -1,5 +1,41 @@
 # Side panel kit: changes
 
+## 2.0.0 (2026-12-04): the shell
+
+The kit grows from a side panel into the layout of a whole plugin page, so that every Soluma plugin has the same
+regions and a new one starts with them drawn. Spec and wireframes: Cameron's canvas "Soluma Plugin Shell" and
+`stage/plugin-shell/SPEC.md` on soluma.
+
+- **The shell** (`sp-shell` on the root, beside `sp-root`): the panel, the top bar (`sp-top`), the secondary panel, a
+  list as Mail's message list (`sp-list`, `sp-row`), the main view (`sp-main`) and the sheet (`sp-sheet`).
+- **Twenty's measures, the theme's look.** Inside the shell every bar is 48 px (Twenty's `APP_HEADER_HEIGHT`), bar
+  buttons 24, fields 32, panel items 28, a list's head 40, rows 52 (one line: 32), text 13 px. A framed Twenty page
+  and a page of our own line up. No colour of the kit's own.
+- **The panel's head is the entity**: the tool's mark on a filled app tile in the theme turned over (the tile the
+  text colour, the glyph the ground; the glyph is the tool's icon in the rail), then the name over a small account
+  line (`sp-entity`, `sp-entity-name`, `sp-account`) that opens a menu: the account, the way out to the full app, the
+  tool's own entries, Disconnect.
+- **No foot** in a shell's panel. `sp-foot` stays for 1.x markup.
+- **No link out in a top bar**, and **a sheet is opened only by an icon that shows what it opens** (`sp-top-button`
+  with `data-sp-sheet-open`, pressed while its sheet is open). The sheet is a style clone of Twenty's side panel:
+  beside the page, 400 px (320 to 600), the collapse button first, no x, on the page's own ground. The list lends
+  width so the main view keeps 400 px; where that is not enough the sheet lies over the page.
+- **Phones**: one bar of ours with a hamburger (`sp-phonebar`, 44 px, right under the webmail's own bar, which a
+  plugin cannot reach in Bulwark 1.22.2); the list first, a row opens the main view over it; the sheet fills the
+  frame. On a medium frame (600 to 1099 px) the panel is a drawer opened from the top bar's hamburger. A page that
+  frames an app has no top bar of ours and keeps its panel beside the page from 600 px up.
+- `sidepanel.js`: `shellStore`, `watchLayout`, `layoutFor`, `attachList`, `attachSheet`, `mountShell`; `attachResize`
+  takes `edge: 'start'` for a pane whose handle is before it (the sheet). `sp-search`, `sp-menu-label`, `sp-btn--xs`,
+  `sp-check`, `sp-chip`, `sp-skeleton`.
+- **Every 1.x class works as before.** Nothing of 2.0 applies outside `.sp-shell`: a root with `sp-root` alone is
+  drawn exactly as under 1.6.1. The folder and the file names stay (`_sidepanel-kit`, `sidepanel.css`,
+  `sidepanel.js`), so a plugin's vendoring note and hash test do not move.
+- `demo/shell.html` and `test/shell.test.mjs` (1440, 768 and 390, light and dark, under Soluma Sunrise and the
+  default theme).
+
+Why: Cameron, 2026-12-04: "We need a shared design for our plugins [...] a consistant clean on brand visual layout
+rather than a pile of mis-matched plugins", then "It should be essentially a replica of twenty's layout".
+
 ## 1.6.1 (2026-12-04)
 
 - **One start line.** Under Soluma Sunrise every section name and every top-level item starts 12 px in, where the
