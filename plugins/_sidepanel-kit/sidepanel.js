@@ -1,4 +1,4 @@
-// Shell kit 2.0.0 (the side panel kit, grown) for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
+// Shell kit 2.0.1 (the side panel kit, grown) for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The behaviour that goes with sidepanel.css, with no dependency and no framework:
@@ -33,7 +33,7 @@ export const WIDTH_MAX = 400;
 export const WIDTH_DEFAULT = 256;
 /** One arrow key press (resize-handle.tsx:35). */
 export const KEYBOARD_STEP = 10;
-export const KIT_VERSION = '2.0.0';
+export const KIT_VERSION = '2.0.1';
 
 const WIDTH_KEY = 'width';
 const FOLDED_KEY = 'folded';

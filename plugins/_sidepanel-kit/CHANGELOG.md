@@ -1,5 +1,17 @@
 # Side panel kit: changes
 
+## 2.0.1 (2026-12-04)
+
+- **A row with a menu of its own.** `sp-item-wrap` around an `sp-item` and an `sp-item-menu` button: the button takes
+  no place, it is laid over the count's place and drawn while the row is pointed at, reached with the keyboard, or
+  its menu is open; the count is not drawn meanwhile. The row is an item's height and counts stay in one column. On
+  touch the button is always drawn and every item of the panel ends one button in. It works among a parent item's
+  children too.
+- Under Soluma Sunrise an item ends 12 px from the panel's edge (it was 8), the count column of the webmail's panes.
+
+Why: Cameron, 2026-12-04, on the webmail's Contacts pane: "the thickness and the order of the number and menu is
+off". The same rule is in the theme (Soluma Sunrise 1.12.1).
+
 ## 2.0.0 (2026-12-04): the shell
 
 The kit grows from a side panel into the layout of a whole plugin page, so that every Soluma plugin has the same

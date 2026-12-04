@@ -348,6 +348,38 @@ for (const combo of COMBOS) {
   check(`${combo}: "open in the full app" is a named 24 px button in the footer, between the name and Sign out, not in the header`, full.place === 1 && full.of === 3 && !full.inHead && full.label === 'Open in the full app' && full.title === full.label && full.width === '24px' && full.color === c.quiet, full);
   await page.mouse.move(900, 600);
 
+  // A row with a menu of its own: one height, one column of counts.
+  const wrap = () => page.evaluate(() => {
+    const q = (d) => document.querySelector(`[data-demo="${d}"]`); const r = (el) => el.getBoundingClientRect(); const cs = getComputedStyle;
+    const item = q('with-menu'); const plain = q('plain-count'); const menu = q('item-menu'); const count = item.querySelector('.sp-count'); const pc = plain.querySelector('.sp-count');
+    return { h: r(item).height, plainH: r(plain).height, wrapH: r(q('wrap')).height, countR: Math.round(r(item).right - r(count).right), plainR: Math.round(r(plain).right - r(pc).right), count: cs(count).visibility, plainCount: cs(pc).visibility,
+      menu: { opacity: cs(menu).opacity, w: r(menu).width, h: r(menu).height, over: r(menu).left <= r(count).left && r(menu).right >= r(count).right, inRow: r(menu).top >= r(item).top && r(menu).bottom <= r(item).bottom, label: menu.getAttribute('aria-label') },
+      focus: document.activeElement === menu && menu.matches(':focus-visible') };
+  });
+  await page.mouse.move(900, 600);
+  await still(page);
+  const w0 = await wrap();
+  check(`${combo}: an item with a menu is as high as an item without, its count in the same column at the end, and at rest the menu button is not drawn`,
+    w0.h === w0.plainH && w0.wrapH === w0.h && w0.countR === w0.plainR && w0.count === 'visible' && w0.menu.opacity === '0', w0);
+  await page.hover('[data-demo="with-menu"]');
+  await still(page);
+  const w1 = await wrap();
+  check(`${combo}: under the pointer its 24 px menu button is drawn in the count's place, inside the row, and the count is not drawn; other rows keep theirs`,
+    w1.menu.opacity === '1' && w1.menu.w === 24 && w1.menu.h === 24 && w1.menu.over && w1.menu.inRow && w1.count === 'hidden' && w1.plainCount === 'visible' && w1.h === w0.h && !!w1.menu.label, w1);
+  await page.mouse.move(900, 600);
+  await page.focus('[data-demo="with-menu"]');
+  await page.keyboard.press('Tab');
+  await still(page);
+  const w2 = await wrap();
+  check(`${combo}: Tab from the item reaches its menu button, which is then drawn with the count hidden`, w2.focus && w2.menu.opacity === '1' && w2.count === 'hidden', w2);
+  await page.evaluate(() => { document.activeElement.blur(); document.querySelector('[data-demo="item-menu"]').setAttribute('aria-expanded', 'true'); });
+  await still(page);
+  const w3 = await wrap();
+  await page.evaluate(() => document.querySelector('[data-demo="item-menu"]').removeAttribute('aria-expanded'));
+  await still(page);
+  const w4 = await wrap();
+  check(`${combo}: while its menu is open the button stays drawn; closed and away from the row, the count is back`, w3.menu.opacity === '1' && w3.count === 'hidden' && w4.menu.opacity === '0' && w4.count === 'visible', { open: w3.menu, closed: w4.menu });
+
   // Parent items: a menu item with items inside (in any theme).
   const tree = () => page.evaluate(() => {
     const q = (d) => document.querySelector(`[data-demo="${d}"]`);
