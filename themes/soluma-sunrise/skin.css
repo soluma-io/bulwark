@@ -1,4 +1,4 @@
-/* Soluma Sunrise 1.11.0 — skin.css
+/* Soluma Sunrise 1.11.1 — skin.css
    Component rules the tokens cannot express. Colours come from theme.css (--sol-*) and the
    manifest (--color-*, --soluma-*), so nothing here is written twice for dark.
 
@@ -271,8 +271,8 @@ body[data-theme-skin="soluma-sunrise"] {
      Sunken (Ivory / near-Pitch). Hover is a step down, selected is lit. */
 
   /* Where a section header's name starts: the line of the rows' icons in that app's pane. */
-  &:has(:is([data-tour="nav-contacts"], [data-tour="nav-calendar"])[aria-current="page"]) { --sol-section-indent-app: 20px; }
-  &:has([data-tour="nav-files"][aria-current="page"]) { --sol-section-indent-app: 26px; }
+  /* (1.11.1: one start line for every pane, see --sol-start below; no per-app indent.) */
+
 
   :is(.border-e.bg-secondary, .flex-col.h-full.bg-secondary) {
     --color-muted: var(--sol-secondary);
@@ -299,26 +299,24 @@ body[data-theme-skin="soluma-sunrise"] {
        Three values to turn:
        --sol-section-gap           space above a header (0: exactly a menu item's box);
        --sol-section-chevron-rest  opacity of a folded section's chevron at rest (0: none);
-       --sol-section-indent        where the name starts, the line the items' icons are on;
+       --sol-section-indent        where the name starts: the pane's start line (--sol-start);
        --sol-section-font-size     the name's size: the items' 14 px times 0.85, the ratio of
                                    "Workspace" to "Companies" in the model (the CRM's panel). */
     --sol-section-gap: 0px;
     --sol-section-chevron-rest: 0;
-    --sol-section-indent: var(--sol-section-indent-app, 0.75rem);
+    --sol-start: 12px;
+    --sol-section-indent: var(--sol-start);
     --sol-section-font-size: calc(0.875rem * 0.85);
     --sol-section-row-h: 2rem;
     --sol-section-fill: var(--color-muted);
 
-    /* Mail's rows are as high as their text and padding, start 30 px in (the 2 px edge,
-       8 px and the 20 px arrow slot) and take the lighter hover. */
+    /* Mail's rows are as high as their text and padding and take the lighter hover. */
     &:has(button[data-section-name], [data-testid="folder-row"]) {
-      --sol-section-indent: 30px;
+
       --sol-section-row-h: calc(1.25rem + 2 * var(--density-sidebar-py, 4px));
       --sol-section-fill: var(--sol-hover);
     }
 
-    /* Contacts' and Calendar's rows start 20 px in (their icons), Files' rows under a
-       heading 26 px. */
     /* Bulwark keeps sections apart with a margin on the block that holds a header (and on
        Calendar's Tasks entry before the first one): the gap is ours to set. */
     div[class*="mt-"]:has(> button.w-full:first-child > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right)),
@@ -496,7 +494,8 @@ body[data-theme-skin="soluma-sunrise"] {
        level), for five levels. A row's own line and elbow are exact; in Mail, where an
        upper level's line passes deeper rows, it is drawn as a plain line beside them.
 
-       --sol-nest-step  one indent step;  --sol-guide  the line's colour. */
+       --sol-nest-step  one indent step;  --sol-guide  the line's colour;
+       --sol-start  the pane's start line (below, "One start line"). */
     --sol-nest-step: 24px;
     --sol-guide: color-mix(in srgb, var(--color-foreground) 16%, transparent);
 
@@ -532,7 +531,7 @@ body[data-theme-skin="soluma-sunrise"] {
       --sol-nest-base: 2;
     }
     :is(div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user), button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2))) ~ * :is(div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user), button:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right))) {
-      --sol-section-indent: calc(var(--sol-section-indent-app, 30px) + var(--sol-nest-step));
+      --sol-section-indent: calc(var(--sol-start) + var(--sol-nest-step));
     }
 
     /* ── Mail: folder rows ── */
@@ -547,7 +546,12 @@ body[data-theme-skin="soluma-sunrise"] {
     [data-testid="folder-row"]:is([data-depth="4"], :not([data-depth]):has(> div[style*="padding-inline-start: 56px"])) { --sol-d: 4; }
     [data-testid="folder-row"]:is([data-depth="5"], :not([data-depth]):has(> div[style*="padding-inline-start: 68px"])) { --sol-d: 5; }
     [data-testid="folder-row"] > div:first-child[style*="padding-inline-start"] {
-      padding-inline-start: calc(8px + var(--sol-D) * var(--sol-nest-step)) !important;
+      padding-inline-start: calc(var(--sol-start) - 2px + var(--sol-D) * var(--sol-nest-step)) !important;
+    }
+    /* The slot Bulwark keeps before a folder's icon for the arrow is not needed: the arrow
+       stands after the name. Without it a folder's icon is on the pane's start line. */
+    [data-testid="folder-row"] > div:first-child[style*="padding-inline-start"] > div[aria-hidden] {
+      width: 0 !important;
     }
     /* A folder with folders inside: its arrow goes after the name and is always drawn.
        The row still opens the folder; the arrow folds it. */
@@ -567,7 +571,7 @@ body[data-theme-skin="soluma-sunrise"] {
     }
     [data-testid="folder-row"]:has(> div > [data-testid="folder-expand-toggle"]) > button {
       flex: 0 1 auto;
-      margin-inline-start: calc(28px + var(--sol-D) * var(--sol-nest-step));
+      margin-inline-start: calc(var(--sol-start) - 2px + var(--sol-D) * var(--sol-nest-step));
     }
     [data-testid="folder-row"]:has(> div > [data-testid="folder-expand-toggle"]) > button > span.flex-1 {
       flex: 0 1 auto;
@@ -590,7 +594,7 @@ body[data-theme-skin="soluma-sunrise"] {
       content: "";
       position: absolute;
       inset-block: 0 50%;
-      inset-inline-start: calc(35px + (var(--sol-D) - 1) * var(--sol-nest-step));
+      inset-inline-start: calc(var(--sol-start) + 5px + (var(--sol-D) - 1) * var(--sol-nest-step));
       width: 9px;
       border-inline-start: 1px solid var(--sol-guide);
       border-block-end: 1px solid var(--sol-guide);
@@ -617,7 +621,7 @@ body[data-theme-skin="soluma-sunrise"] {
       content: "";
       position: absolute;
       inset-block: 0;
-      inset-inline-start: 35px;
+      inset-inline-start: calc(var(--sol-start) + 5px);
       width: calc((var(--sol-D) - 1) * var(--sol-nest-step));
       background: repeating-linear-gradient(to right, var(--sol-guide) 0 1px, transparent 1px var(--sol-nest-step));
       pointer-events: none;
@@ -649,7 +653,7 @@ body[data-theme-skin="soluma-sunrise"] {
     }
     :is([role="listitem"] > div[style*="padding-inline-start"], nav > div > div[style*="padding-inline-start: 12px"]:first-child) {
       position: relative;
-      padding-inline-start: calc(26px + var(--sol-d) * var(--sol-nest-step)) !important;
+      padding-inline-start: calc(var(--sol-start) + var(--sol-d) * var(--sol-nest-step)) !important;
     }
     :is([role="listitem"] > div[style*="padding-inline-start"], nav > div > div[style*="padding-inline-start: 12px"]:first-child) > span[class~="w-3.5"]:first-child {
       display: none;
@@ -671,7 +675,7 @@ body[data-theme-skin="soluma-sunrise"] {
     }
     /* Trash stands on the same line as My files. */
     nav button[style*="padding-inline-start: 12px"] {
-      padding-inline-start: 26px !important;
+      padding-inline-start: var(--sol-start) !important;
     }
     nav button[style*="padding-inline-start: 12px"] > span[class~="w-3.5"]:first-child {
       display: none;
@@ -682,7 +686,7 @@ body[data-theme-skin="soluma-sunrise"] {
       content: "";
       position: absolute;
       inset-block: 0;
-      inset-inline-start: calc(33px + (var(--sol-d) - 1) * var(--sol-nest-step));
+      inset-inline-start: calc(var(--sol-start) + 7px + (var(--sol-d) - 1) * var(--sol-nest-step));
       width: 1px;
       background: var(--sol-guide);
       pointer-events: none;
@@ -691,7 +695,7 @@ body[data-theme-skin="soluma-sunrise"] {
       content: "";
       position: absolute;
       inset-block: 0 50%;
-      inset-inline-start: calc(33px + (var(--sol-d) - 1) * var(--sol-nest-step));
+      inset-inline-start: calc(var(--sol-start) + 7px + (var(--sol-d) - 1) * var(--sol-nest-step));
       width: 9px;
       border-block-end: 1px solid var(--sol-guide);
       pointer-events: none;
@@ -701,26 +705,47 @@ body[data-theme-skin="soluma-sunrise"] {
       border-end-start-radius: 5px;
     }
 
+    /* ── One start line (1.11.1) ──
+       Every section name and every top-level item starts on the pane's start line, where
+       Contacts' "All" starts (12 px in: an item's icon, a section's name). Bulwark sets some
+       rows further in (address books, groups, categories, calendars at 20 px; Files' rows
+       under a heading at 26 px); here they are on the line. Only the children of a parent
+       item step in, by --sol-nest-step. */
+    .ps-5:is([class~="min-h-8"], [class~="py-0.5"]) {
+      padding-inline-start: var(--sol-start);
+    }
+    nav :is(button, div)[style*="padding-inline-start: 26px"]:not([role="listitem"] > div) {
+      padding-inline-start: var(--sol-start) !important;
+    }
+    /* Settings' rows are rounded and stand in from the pane's edge: the edge moves out so
+       their icons are on the line too. */
+    nav > div.px-3[class~="space-y-0.5"] {
+      padding-inline: 4px;
+    }
+    nav > div.px-3[class~="space-y-0.5"] :is(a, button).rounded-md.ps-3 {
+      padding-inline-start: calc(var(--sol-start) - 4px);
+    }
+
     /* ── Contacts and Calendar: what an account row holds ──
        The books an account shares follow its row; with several accounts signed in the
        books (Contacts) or calendars (Calendar) are in a block after it. */
     div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) ~ div.group.w-full[class~="min-h-8"],
     div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) + div.ps-2 div.group.w-full[class~="min-h-8"] {
       position: relative;
-      padding-inline-start: calc(12px + var(--sol-nest-step));
+      padding-inline-start: calc(var(--sol-start) + var(--sol-nest-step));
     }
     div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) + div.ps-2 {
       padding-inline-start: 0;
     }
     div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) + div.ps-2 div.px-3[class~="py-0.5"] {
-      padding-inline-start: calc(12px + var(--sol-nest-step));
+      padding-inline-start: calc(var(--sol-start) + var(--sol-nest-step));
     }
     div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) ~ div.group.w-full[class~="min-h-8"]::after,
     div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) + div.ps-2 div.group.w-full[class~="min-h-8"]::after {
       content: "";
       position: absolute;
       inset-block: 0 50%;
-      inset-inline-start: 19px;
+      inset-inline-start: calc(var(--sol-start) + 7px);
       width: 9px;
       border-inline-start: 1px solid var(--sol-guide);
       border-block-end: 1px solid var(--sol-guide);
@@ -737,14 +762,14 @@ body[data-theme-skin="soluma-sunrise"] {
     button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2)) + div[class~="mt-1"] {
       position: relative;
       margin-block-start: 0;
-      padding-inline-start: calc(var(--sol-nest-step) - 8px);
+      padding-inline-start: var(--sol-nest-step);
     }
     button.w-full:has(> svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2)) + div[class~="mt-1"]::before,
     div:has(> button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + :is(svg.tabler-icon-user, svg.tabler-icon-share-2), > button:not(.w-full) > svg:first-child:not(:only-child):is(.tabler-icon-chevron-down, .tabler-icon-chevron-right) + span > svg.tabler-icon-user) + div.ps-2::before {
       content: "";
       position: absolute;
       inset-block: 0 1rem;
-      inset-inline-start: 19px;
+      inset-inline-start: calc(var(--sol-start) + 7px);
       width: 1px;
       background: var(--sol-guide);
       pointer-events: none;
@@ -767,7 +792,7 @@ body[data-theme-skin="soluma-sunrise"] {
       min-height: max(2.25rem, var(--touch-row-min-h, 0px));
       margin-block: var(--sol-section-gap) 0;
       padding-block: 0;
-      padding-inline: 0.75rem;
+      padding-inline: calc(var(--sol-start) - 4px);
     }
     div.px-3.pb-1 > span[class~="text-[0.6875rem]"].font-semibold.text-muted-foreground:only-child {
       font-family: inherit;

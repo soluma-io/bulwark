@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.11.1 (2026-12-04)
+
+- One start line in every side pane: each section name and each top-level item starts where Contacts'
+  "All" starts, 12 px in (an item's icon, a section's name). Mail's folders and section names were at
+  30 px, Contacts' books, groups and categories and Calendar's calendars at 20 px, Files at 26 px.
+- Only the children of a parent item step in, by one step (24 px), along the line.
+- Settings' rows keep their rounded shape and start on the same line.
+- `--sol-start` in skin.css is that line.
+
+Why: Cameron, 2026-12-04: "The first indent is too far in. Do you see where All in contacts starts?
+That is where every section and top level menu item start."
+
 ## 1.11.0 (2026-12-03)
 
 - Parent items: a menu item that holds items is drawn like any menu item (the item font and size, its
