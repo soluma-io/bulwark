@@ -3,7 +3,7 @@
 What a Soluma plugin for [Bulwark Webmail](https://bulwarkmail.org) draws its own side panel with, so that the
 panel reads as one of Bulwark's in any theme: the Mail sidebar's section headings that fold, its row states and
 its resize handle, with Contacts' "+" menu in the header. Plain CSS and one small JavaScript module, no dependency,
-no build step. Version 2.0.1 (`CHANGELOG.md`), written
+no build step. Version 2.0.2 (`CHANGELOG.md`), written
 against Bulwark 1.22.1. Not made by or affiliated with Bulwark.
 
 A plugin's interface runs in a sandboxed frame. Bulwark's classes and a theme's component rules (its skin) stop at
@@ -116,7 +116,7 @@ leave the others out. `demo/shell.html` is the full example.
 <div class="sp-root sp-shell">
   <aside class="sp-panel" aria-label="Soluma Notes">
     <div class="sp-head">
-      <span class="sp-head-mark"><svg>…</svg></span>                 <!-- the tool's rail icon, in currentColor -->
+      <span class="sp-head-mark"><svg data-sp-sunrise>…</svg></span>  <!-- the tool's rail icon; drawn in the Sunrise -->
       <span class="sp-entity">
         <span class="sp-entity-name">Soluma Notes</span>
         <button type="button" class="sp-account" data-sp-menu="notes-account"><span>person@example.org</span><svg>…</svg></button>
@@ -188,7 +188,7 @@ The rules of the standard, all Cameron's (2026-12-04):
 
 - The measures are Twenty's, the look is the theme's. Text is 13 px everywhere.
 - The panel has no foot. Its head is the entity: the mark on a filled tile in the theme turned over, with the glyph
-  of the tool's icon in the rail; the name; the account under it, small. The account line's menu holds the way out to
+  of the tool's icon in the rail drawn in the Sunrise on both tiles (`sunriseMark`, or `data-sp-sunrise` on the svg); the name; the account under it, small. The account line's menu holds the way out to
   the full app and Disconnect.
 - No link out ("Open in ...") in a top bar or a phone bar, on any plugin, at any width.
 - A sheet is opened only by an icon button that shows what it opens (details, people, a new task), never by a text

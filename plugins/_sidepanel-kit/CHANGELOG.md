@@ -1,5 +1,14 @@
 # Side panel kit: changes
 
+## 2.0.2 (2026-12-04)
+
+- **The head's mark stays the Sunrise.** Only its tile turns with the theme (dark on light, light on dark); the glyph
+  is drawn in the Sunrise on both. `sunriseMark(svg, id)` draws a stroked glyph so, `SUNRISE_STOPS` are its colours;
+  `mountShell` does it for `.sp-head-mark > svg[data-sp-sunrise]`. 2.0.0 and 2.0.1 drew the glyph in the tile's opposite colour.
+
+Why: Cameron, 2026-12-04, with Sales 0.2.0 live: "the icon is still supposed to be sunrise, just the app background
+is dark light."
+
 ## 2.0.1 (2026-12-04)
 
 - **A row with a menu of its own.** `sp-item-wrap` around an `sp-item` and an `sp-item-menu` button: the button takes

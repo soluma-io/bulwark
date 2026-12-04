@@ -1,4 +1,4 @@
-// Shell kit 2.0.1 (the side panel kit, grown) for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
+// Shell kit 2.0.2 (the side panel kit, grown) for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The behaviour that goes with sidepanel.css, with no dependency and no framework:
@@ -18,6 +18,7 @@
 //   attachList(list, …)     a list of rows: open, the arrow keys, picking several, the bulk bar
 //   attachSheet(sheet, …)   the sheet: opened by its icon buttons, Escape, the focus, pressed state
 //   mountShell(root, …)     all of it for a page written as plain HTML
+//   sunriseMark(svg)        the head's mark drawn in the Sunrise, on its tile (2.0.2)
 // A plugin drawn with React uses panelStore and attachResize and keeps its own state; one
 // drawn as plain DOM calls mountPanel.
 //
@@ -33,7 +34,7 @@ export const WIDTH_MAX = 400;
 export const WIDTH_DEFAULT = 256;
 /** One arrow key press (resize-handle.tsx:35). */
 export const KEYBOARD_STEP = 10;
-export const KIT_VERSION = '2.0.1';
+export const KIT_VERSION = '2.0.2';
 
 const WIDTH_KEY = 'width';
 const FOLDED_KEY = 'folded';
@@ -705,6 +706,42 @@ export async function mountPanel(root, { api, name = 'main', label, min = WIDTH_
 
 // == The shell (kit 2.0) ==
 
+/**
+ * The Sunrise, the suite's mark colours, from the start edge to the end (soluma-io/design-kit, tokens/palette.json:
+ * rose, coral, amber, gold). A plugin's mark is brand, not theme: it is the same in every theme, light and dark.
+ */
+export const SUNRISE_STOPS = Object.freeze([[0, '#F03D6E'], [0.36, '#FF6A45'], [0.7, '#FFA640'], [1, '#FFD873']]);
+
+/**
+ * Draws a mark in the Sunrise: `svg` is the glyph of the tool's icon in the rail (stroked paths on a 24 grid); it
+ * gets a gradient across its view box and its stroke set to it. In the head of a shell the mark stands on a filled
+ * tile that turns with the theme (dark on light, light on dark); the glyph stays the Sunrise on both (Cameron,
+ * 2026-12-04: "the icon is still supposed to be sunrise, just the app background is dark light"). `id` must be
+ * unique in the document. mountShell does this for a `.sp-head-mark > svg[data-sp-sunrise]`.
+ */
+export function sunriseMark(svg, id = 'sp-sunrise-mark') {
+  const doc = svg.ownerDocument;
+  const width = svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width ? svg.viewBox.baseVal.width : 24;
+  let gradient = doc.getElementById(id);
+  if (!gradient) {
+    const defs = doc.createElementNS(SVG_NS, 'defs');
+    gradient = doc.createElementNS(SVG_NS, 'linearGradient');
+    gradient.id = id;
+    gradient.setAttribute('gradientUnits', 'userSpaceOnUse');
+    gradient.setAttribute('x1', '0'); gradient.setAttribute('y1', '0'); gradient.setAttribute('x2', String(width)); gradient.setAttribute('y2', '0');
+    for (const [offset, colour] of SUNRISE_STOPS) {
+      const stop = doc.createElementNS(SVG_NS, 'stop');
+      stop.setAttribute('offset', String(offset));
+      stop.setAttribute('stop-color', colour);
+      gradient.append(stop);
+    }
+    defs.append(gradient);
+    svg.prepend(defs);
+  }
+  svg.setAttribute('stroke', `url(#${id})`);
+  return svg;
+}
+
 /** The secondary panel's limits and default: Mail's message list (stores/ui-store.ts:12-14). */
 export const LIST_MIN = 240;
 export const LIST_MAX = 600;
@@ -960,6 +997,9 @@ export async function mountShell(root, { api, name = 'main', labels = {}, onOpen
   const panel = panelEl ? await mountPanel(root, { api, name, label: labels.panel, skin }) : null;
   if (panel) offs.push(panel.destroy);
   else if (skin) offs.push(watchSkin(root));
+
+  const mark = root.querySelector('.sp-head-mark > svg[data-sp-sunrise]');
+  if (mark) sunriseMark(mark, `sp-sunrise-${name}`.replace(/[^A-Za-z0-9_-]/g, '_'));
 
   const account = root.querySelector('.sp-account[data-sp-menu]');
   const accountMenu = account && doc.getElementById(account.dataset.spMenu);
