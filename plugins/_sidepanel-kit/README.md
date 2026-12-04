@@ -3,7 +3,7 @@
 What a Soluma plugin for [Bulwark Webmail](https://bulwarkmail.org) draws its own side panel with, so that the
 panel reads as one of Bulwark's in any theme: the Mail sidebar's section headings that fold, its row states and
 its resize handle, with Contacts' "+" menu in the header. Plain CSS and one small JavaScript module, no dependency,
-no build step. Version 1.6.1 (`CHANGELOG.md`), written
+no build step. Version 2.0.0 (`CHANGELOG.md`), written
 against Bulwark 1.22.1. Not made by or affiliated with Bulwark.
 
 A plugin's interface runs in a sandboxed frame. Bulwark's classes and a theme's component rules (its skin) stop at
@@ -105,6 +105,102 @@ after its mark; the header has one button, "+", with a menu (more needs a very g
 sit at the foot, above the footer, never between the header and the list. A fourth: "open in the full app" is in the
 footer for the app (its home) and at the end of the content pane's header for the item on screen (a deep link),
 never in the panel's header and never in the "+" menu, which is for making things.
+
+## The shell (2.0)
+
+The layout of a whole plugin page. Put `sp-shell` on the root beside `sp-root` and write the regions the page needs;
+leave the others out. `demo/shell.html` is the full example.
+
+```html
+<div class="sp-root sp-shell">
+  <aside class="sp-panel" aria-label="Soluma Notes">
+    <div class="sp-head">
+      <span class="sp-head-mark"><svg>…</svg></span>                 <!-- the tool's rail icon, in currentColor -->
+      <span class="sp-entity">
+        <span class="sp-entity-name">Soluma Notes</span>
+        <button type="button" class="sp-account" data-sp-menu="notes-account"><span>person@example.org</span><svg>…</svg></button>
+      </span>
+      <div class="sp-menu" id="notes-account">…Open in the full app, Disconnect…</div>
+      <button type="button" class="sp-head-action" data-sp-menu="notes-new" aria-label="New">…</button>
+    </div>
+    <label class="sp-search"><svg>…</svg><input type="search" placeholder="Search"></label>
+    <div class="sp-scroll">…sections, items, parent items…</div>
+    <div class="sp-notices">…</div>                                  <!-- no foot -->
+  </aside>
+  <div class="sp-handle"></div>
+  <div class="sp-page">
+    <div class="sp-phonebar">                                        <!-- phones only -->
+      <button type="button" class="sp-bar-button" data-sp-menu-button aria-label="Menu">…</button>
+      <button type="button" class="sp-bar-button" data-sp-back aria-label="Back">…</button>
+      <span class="sp-phonebar-title">Inbox</span>
+    </div>
+    <header class="sp-top">                                          <!-- left out by a page that frames an app -->
+      <button type="button" class="sp-top-button" data-sp-menu-button aria-label="Menu">…</button>
+      <nav class="sp-crumbs"><span>Notes</span><svg>…</svg><span aria-current="page">Inbox</span></nav>
+      <div class="sp-top-actions">
+        <button type="button" class="sp-btn sp-btn--xs">New note</button>
+        <button type="button" class="sp-top-button" data-sp-sheet-open aria-label="Details" aria-pressed="false">…</button>
+      </div>
+    </header>
+    <div class="sp-body">
+      <section class="sp-list">
+        <div class="sp-list-head"><input type="checkbox" class="sp-check" aria-label="Select all"><span class="sp-list-count">24 notes</span></div>
+        <div class="sp-list-bulk"><span class="sp-list-count"><span data-sp-picked>0</span> selected</span><button data-sp-clear>…</button></div>
+        <div class="sp-list-scroll">
+          <div class="sp-row" data-id="n1" tabindex="0" role="option">     <!-- not a button: it holds a tick box -->
+            <input type="checkbox" class="sp-check"><span class="sp-row-lead">AB</span>
+            <span class="sp-row-text"><span class="sp-row-line"><span class="sp-row-title">Title</span><span class="sp-row-meta">10:42</span></span><span class="sp-row-sub">Second line</span></span>
+          </div>
+        </div>
+      </section>
+      <div class="sp-handle sp-handle--list"></div>
+      <main class="sp-main sp-main--read">…</main>
+    </div>
+  </div>
+  <div class="sp-handle sp-handle--sheet"></div>
+  <aside class="sp-sheet" aria-label="Details">
+    <div class="sp-sheet-head"><button type="button" class="sp-top-button" data-sp-sheet-close aria-label="Close side panel">…</button><span class="sp-sheet-title">Details</span></div>
+    <div class="sp-sheet-body">…</div>
+    <div class="sp-sheet-foot">…</div>
+  </aside>
+</div>
+```
+
+```js
+import { mountShell } from './vendor/sidepanel-kit/sidepanel.js';
+const shell = await mountShell(root, { api, name: 'notes', labels: { panel: 'Resize the panel', list: 'Resize the list', sheet: 'Resize the sheet' }, onOpen: (id) => show(id) });
+```
+
+A plugin drawn with React keeps its own state and uses the parts: `shellStore`, `watchLayout`, `attachResize`
+(`edge: 'start'` for the sheet), `attachList`, `attachSheet`, `attachMenu`, `attachDrawer`.
+
+| Region | Classes | Size |
+|---|---|---|
+| Panel | `sp-panel`, `sp-head` with `sp-head-mark`, `sp-entity`, `sp-entity-name`, `sp-account`; `sp-search`; sections, items and parent items as before | 256 px (180 to 400); head 48; items 28 |
+| Top bar | `sp-top`, `sp-top-title` or `sp-crumbs`, `sp-top-actions`, `sp-top-button`, `sp-btn--xs` | 48 px; buttons 24 |
+| Secondary panel | `sp-list`, `sp-list-head`, `sp-list-bulk`, `sp-list-count`, `sp-list-scroll`, `sp-list-group`, `sp-chips`, `sp-chip`, `sp-row` (`sp-row--one`), `sp-row-lead`, `sp-row-text`, `sp-row-line`, `sp-row-title`, `sp-row-meta`, `sp-row-sub`, `sp-row-actions`, `sp-row-dot`, `sp-check`, `sp-list-empty`, `sp-skeleton` | 384 px (240 to 600); head 40; rows 52 or 32 |
+| Main view | `sp-main`, `sp-main--read` (a column up to 46rem) or `sp-main--full` (edge to edge, a framed app) | the rest; keeps 400 px |
+| Sheet | `sp-sheet`, `sp-sheet-head`, `sp-sheet-title`, `sp-sheet-body`, `sp-sheet-label`, `sp-sheet-foot`, `sp-handle--sheet` | 400 px (320 to 600); head 48 |
+| Phone | `sp-phonebar`, `sp-phonebar-title`, `data-sp-menu-button`, `data-sp-back` | 44 px |
+
+The rules of the standard, all Cameron's (2026-12-04):
+
+- The measures are Twenty's, the look is the theme's. Text is 13 px everywhere.
+- The panel has no foot. Its head is the entity: the mark on a filled tile in the theme turned over, with the glyph
+  of the tool's icon in the rail; the name; the account under it, small. The account line's menu holds the way out to
+  the full app and Disconnect.
+- No link out ("Open in ...") in a top bar or a phone bar, on any plugin, at any width.
+- A sheet is opened only by an icon button that shows what it opens (details, people, a new task), never by a text
+  button and never by a generic panel toggle. It closes by its collapse button, Escape, or the same icon. No x.
+- On a phone there is one bar of ours with a hamburger. Bulwark 1.22.2 lets a plugin put nothing into the webmail's
+  own phone bar, so ours sits right under it.
+- A page that frames an app (Soluma Sales) has no top bar of ours: the app's own bar is the top bar, and the panel's
+  head is as tall. Its panel stays beside the page from 600 px up, since there is no bar of ours to hold a hamburger.
+
+Layouts go by the frame's own width (`watchLayout` sets `data-sp-layout` on the root): wide from 1100 px, medium from
+600, phone below. Kept state: `sidepanel:<name>:width`, `:folded`, `:list`, `:sheet`.
+
+Nothing of the shell applies outside `.sp-shell`: a 1.x panel is drawn as before.
 
 ## Alert
 

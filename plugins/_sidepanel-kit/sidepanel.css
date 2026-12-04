@@ -1,4 +1,4 @@
-/* Side panel kit 1.6.1 for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
+/* Shell kit 2.0.0 (the side panel kit, grown) for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
    SPDX-License-Identifier: AGPL-3.0-only
 
    A plugin's own side panel, drawn inside its sandboxed frame so that it reads as one of
@@ -1465,5 +1465,824 @@
   .sp-panel.sp-drawer,
   .sp-panel.sp-drawer[data-open="true"] {
     transition: none;
+  }
+}
+
+/* == The shell (kit 2.0) ==
+   One layout for a whole plugin page, so every Soluma plugin has the same five regions: the
+   panel (the light column next to the webmail's rail), the top bar, the secondary panel (a
+   list, as Mail's message list), the main view and the sheet (the pane on the right).
+
+     <div class="sp-root sp-shell">
+       <aside class="sp-panel">…</aside><div class="sp-handle"></div>
+       <div class="sp-page">
+         <div class="sp-phonebar">…</div>        phones only
+         <header class="sp-top">…</header>       left out by a plugin that frames an app
+         <div class="sp-body">
+           <section class="sp-list">…</section><div class="sp-handle sp-handle--list"></div>
+           <main class="sp-main">…</main>
+         </div>
+       </div>
+       <div class="sp-handle sp-handle--sheet"></div><aside class="sp-sheet">…</aside>
+     </div>
+
+   The measures are Twenty's (v2.65.1, the CRM the suite frames), so a framed page and a page
+   of our own line up: every bar 48 px (its APP_HEADER_HEIGHT), bar buttons 24, fields 32,
+   panel items 28, a list's head 40, table rows 32, text 13 px. The look is the theme's: no
+   colour here but the theme variables. Nothing below applies outside .sp-shell, so a 1.x
+   panel (.sp-root alone) is drawn exactly as before.
+
+   Rules of the standard (Cameron, 2026-12-04): the panel has no foot; its head is the tool's
+   mark on a filled app tile, then the name over a small account line whose menu holds the way out
+   to the full app and Disconnect; no link out in a top bar, ever; a sheet is opened only by
+   an icon that shows what it opens; on a phone one bar with a hamburger. */
+.sp-shell {
+  --sp-bar-h: 48px;
+  --sp-ctl: 1.5rem;
+  --sp-shell-bg: var(--color-background, #ffffff);
+  --sp-input: var(--color-input, #cbd5e1);
+  --sp-select: var(--color-selection, #dbeafe);
+  --sp-select-fg: var(--color-selection-foreground, #0f172a);
+  --sp-unread: var(--color-unread, #3b82f6);
+  --sp-section-font-size: 0.6875rem;
+  position: relative;
+  overflow: hidden;
+  background: var(--sp-shell-bg);
+  color: var(--sp-fg);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+.sp-shell * {
+  box-sizing: border-box;
+}
+/* 13 px everywhere. */
+.sp-shell :is(.sp-panel, .sp-head-title, .sp-menu, .sp-item, .sp-empty, .sp-btn, .sp-alert, .sp-notice) {
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+.sp-shell .sp-section-title {
+  font-size: var(--sp-section-font-size);
+  font-weight: 600;
+}
+.sp-shell .sp-item {
+  min-height: max(1.75rem, var(--sp-row-min-h));
+  padding-block: 0.25rem;
+}
+
+/* The panel's head: the entity. The mark on a filled app tile in the theme turned over (the
+   foreground colour: a dark tile on light, a light tile on dark; a mark drawn in currentColor
+   takes the page's ground, one with colours of its own keeps them), then the name over the
+   account. */
+.sp-shell .sp-head {
+  box-sizing: border-box;
+  height: var(--sp-bar-h);
+  gap: 0.5rem;
+  padding-inline: 0.75rem 0.5rem;
+}
+.sp-shell .sp-head-mark {
+  align-items: center;
+  justify-content: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  margin-inline-end: 0;
+  padding: 0.3125rem;
+  border-radius: 0.4375rem;
+  background: var(--sp-fg);
+  color: var(--sp-shell-bg);
+}
+.sp-shell .sp-head-action {
+  width: var(--sp-ctl);
+  height: var(--sp-ctl);
+}
+.sp-entity {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+}
+.sp-entity-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  line-height: 1rem;
+  font-weight: 600;
+}
+.sp-account {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--sp-quiet);
+  font: inherit;
+  font-size: 0.6875rem;
+  line-height: 0.875rem;
+  cursor: pointer;
+}
+.sp-account > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp-account > svg {
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+}
+.sp-account:hover,
+.sp-account[aria-expanded="true"] {
+  color: var(--sp-fg);
+}
+.sp-account:focus-visible {
+  outline: 2px solid var(--sp-ring);
+  outline-offset: 2px;
+}
+/* A quiet first line in a menu: whose account this is. */
+.sp-menu-label {
+  padding: 0.375rem 0.5rem 0.125rem;
+  color: var(--sp-quiet);
+  font-size: 0.6875rem;
+  line-height: 0.875rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp-menu-item > svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+/* The panel's search, under the head. */
+.sp-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: none;
+  height: 2rem;
+  margin: 0.5rem 0.5rem 0.25rem;
+  padding-inline: 0.5rem;
+  border: 1px solid var(--sp-input);
+  border-radius: 0.5rem;
+  background: var(--sp-shell-bg);
+  color: var(--sp-quiet);
+}
+.sp-search > svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+.sp-search > input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--sp-fg);
+  font: inherit;
+}
+.sp-search:focus-within {
+  outline: 2px solid var(--sp-ring);
+  outline-offset: 1px;
+}
+
+/* == The page: everything between the panel and the sheet == */
+.sp-page {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.sp-body {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* == The top bar ==
+   Twenty's page header in the theme's look: 48 px, 16 px at the start, 12 at the end, 8
+   between; the title at 13 px medium; at the end small buttons of 24 and 24 px icon buttons.
+   A plugin that frames a Twenty page has no top bar of ours: Twenty's own is the bar. */
+.sp-top {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: none;
+  height: var(--sp-bar-h);
+  padding-inline: 1rem 0.75rem;
+  border-bottom: 1px solid var(--sp-border);
+  background: var(--sp-shell-bg);
+}
+.sp-top-title,
+.sp-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+.sp-top-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+.sp-crumbs {
+  color: var(--sp-quiet);
+}
+.sp-crumbs > [aria-current] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--sp-fg);
+  font-weight: 500;
+}
+.sp-crumbs > svg {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.sp-top-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* An icon button of a bar. Pressed (aria-pressed) while the sheet it opens is open. */
+.sp-top-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--sp-ctl);
+  height: var(--sp-ctl);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--sp-quiet);
+  cursor: pointer;
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sp-top-button > svg {
+  width: 1rem;
+  height: 1rem;
+}
+.sp-top-button:hover {
+  background: var(--sp-muted);
+  color: var(--sp-fg);
+}
+.sp-top-button[aria-pressed="true"],
+.sp-top-button[aria-expanded="true"] {
+  background: var(--sp-accent);
+  color: var(--sp-accent-fg);
+}
+.sp-top-button:focus-visible {
+  outline: 2px solid var(--sp-ring);
+  outline-offset: 2px;
+}
+.sp-top-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* The hamburger of a bar: only where the panel is a drawer. */
+.sp-top-button[data-sp-menu-button] {
+  display: none;
+  margin-inline-start: -0.5rem;
+}
+.sp-shell[data-sp-layout="medium"] .sp-top-button[data-sp-menu-button] {
+  display: inline-flex;
+}
+/* A button of a bar: 24 px. */
+.sp-btn.sp-btn--xs {
+  gap: 0.25rem;
+  height: 1.5rem;
+  min-height: 0;
+  padding-block: 0;
+  padding-inline: 0.5rem;
+  border-radius: 0.375rem;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+
+/* == The secondary panel: a list ==
+   384 px (240 to 600, Mail's message list: stores/ui-store.ts:12-14). It gives up width
+   down to its 240 when the sheet opens and the main view would fall under 400. */
+.sp-list {
+  display: flex;
+  flex: 0 1 var(--sp-list-width, 384px);
+  flex-direction: column;
+  min-width: 240px;
+  min-height: 0;
+  border-inline-end: 1px solid var(--sp-border);
+  background: var(--sp-shell-bg);
+}
+.sp-list-head,
+.sp-list-bulk {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: none;
+  height: 2.5rem;
+  padding-inline: 0.75rem 0.5rem;
+  border-bottom: 1px solid var(--sp-border);
+  color: var(--sp-quiet);
+}
+.sp-list-bulk {
+  background: var(--sp-select);
+  color: var(--sp-select-fg);
+  font-weight: 500;
+}
+.sp-list-head[hidden],
+.sp-list-bulk[hidden] {
+  display: none;
+}
+.sp-list-count {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp-list-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.sp-list-group {
+  display: flex;
+  align-items: center;
+  height: 1.75rem;
+  padding-inline: 0.75rem;
+  border-bottom: 1px solid var(--sp-border);
+  background: var(--sp-muted);
+  color: var(--sp-quiet);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.sp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  flex: none;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--sp-border);
+}
+.sp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 1.25rem;
+  padding-inline: 0.5rem;
+  border: 1px solid var(--sp-border);
+  border-radius: 9999px;
+  background: var(--sp-muted);
+  color: var(--sp-fg);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+/* A row: two lines, 52 px; .sp-row--one is one line, 32 px (Twenty's table row). Selected:
+   aria-selected. Ticked: data-checked. Unread: data-unread. */
+.sp-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: max(3.25rem, var(--sp-row-min-h));
+  margin: 0;
+  /* 7 px above and below: two lines (18 and 16, 2 apart) and the row's line make 51, so the row is its 52. */
+  padding: 0.4375rem 0.75rem;
+  border: 0;
+  border-bottom: 1px solid var(--sp-border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.sp-row.sp-row--one {
+  align-items: center;
+  min-height: max(2rem, var(--sp-row-min-h));
+  padding-block: 0.125rem;
+}
+.sp-row:hover {
+  background: color-mix(in oklab, var(--sp-muted) 60%, transparent);
+}
+.sp-row[aria-selected="true"],
+.sp-row[data-checked="true"] {
+  background: var(--sp-select);
+  color: var(--sp-select-fg);
+}
+.sp-row:focus-visible {
+  outline: 2px solid var(--sp-ring);
+  outline-offset: -2px;
+}
+.sp-row-lead {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  background: var(--sp-muted);
+  color: var(--sp-fg);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.sp-row-lead.sp-row-lead--square {
+  border-radius: 0.5rem;
+}
+.sp-row-lead > svg {
+  width: 1rem;
+  height: 1rem;
+}
+.sp-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.sp-row-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.sp-row-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp-row[data-unread="true"] .sp-row-title {
+  font-weight: 600;
+}
+.sp-row-dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: var(--sp-unread);
+}
+.sp-row-meta {
+  flex: none;
+  color: var(--sp-quiet);
+  font-size: 0.75rem;
+}
+.sp-row-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sp-quiet);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+/* A row's own actions take its meta's place under the pointer or with the focus inside. */
+.sp-row-actions {
+  display: none;
+  flex: none;
+  gap: 0.125rem;
+}
+@media (hover: hover) {
+  .sp-row:is(:hover, :focus-within) .sp-row-actions {
+    display: inline-flex;
+  }
+  .sp-row:is(:hover, :focus-within) .sp-row-actions ~ .sp-row-meta {
+    display: none;
+  }
+}
+/* The tick box. In a row it takes the lead's place while rows are being picked
+   (data-picking on the list, set by attachList) and under the pointer. */
+.sp-check {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  border: 1.5px solid var(--sp-input);
+  border-radius: 0.25rem;
+  background: transparent;
+  cursor: pointer;
+}
+.sp-check:checked,
+.sp-check:indeterminate {
+  border-color: var(--sp-primary);
+  background: var(--sp-primary);
+}
+.sp-check:checked::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.3125rem;
+  border: solid var(--sp-primary-fg);
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.sp-check:indeterminate::after {
+  content: "";
+  width: 0.5rem;
+  border-top: 2px solid var(--sp-primary-fg);
+}
+.sp-check:focus-visible {
+  outline: 2px solid var(--sp-ring);
+  outline-offset: 2px;
+}
+.sp-row > .sp-check {
+  display: none;
+  margin: 0.375rem;
+}
+.sp-list[data-picking="true"] .sp-row > .sp-check {
+  display: inline-grid;
+}
+.sp-list[data-picking="true"] .sp-row > .sp-check ~ .sp-row-lead {
+  display: none;
+}
+@media (hover: hover) {
+  .sp-row:hover > .sp-check {
+    display: inline-grid;
+  }
+  .sp-row:hover > .sp-check ~ .sp-row-lead {
+    display: none;
+  }
+}
+/* Nothing here, and still loading. */
+.sp-list-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1.5rem;
+  color: var(--sp-quiet);
+  text-align: center;
+}
+.sp-list-empty > strong {
+  color: var(--sp-fg);
+  font-weight: 600;
+}
+.sp-list-empty > svg {
+  width: 2rem;
+  height: 2rem;
+}
+.sp-skeleton {
+  display: block;
+  flex: none;
+  height: 0.75rem;
+  border-radius: 0.375rem;
+  background: var(--sp-border);
+  animation: sp-pulse 1.6s ease-in-out infinite;
+}
+@keyframes sp-pulse {
+  50% { opacity: 0.5; }
+}
+
+/* == The main view ==
+   The rest of the width; it keeps 400 px. Reading: a column up to 46rem. Full: edge to
+   edge, for a timeline, a document or a framed app. */
+.sp-main {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: min(400px, 100%);
+  min-height: 0;
+  overflow: auto;
+  background: var(--sp-shell-bg);
+}
+.sp-main.sp-main--read {
+  padding: 1.5rem;
+}
+.sp-main.sp-main--read > * {
+  max-width: 46rem;
+}
+.sp-main.sp-main--full {
+  overflow: hidden;
+  padding: 0;
+}
+
+/* == The sheet ==
+   A style clone of Twenty's side panel: a pane beside the page, full height, 400 px (320 to
+   600), on the page's own ground; its head on the bars' line with the collapse button first
+   and no x; the body scrolls; a form's actions at the foot. Open: data-open="true" (set by
+   attachSheet, which also sets data-sp-sheet="open" on the shell). */
+.sp-sheet {
+  display: none;
+  flex: 0 0 auto;
+  flex-direction: column;
+  width: var(--sp-sheet-width, 400px);
+  max-width: 100%;
+  min-height: 0;
+  border-inline-start: 1px solid var(--sp-border);
+  background: var(--sp-shell-bg);
+  color: var(--sp-fg);
+}
+.sp-sheet[data-open="true"] {
+  display: flex;
+}
+.sp-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: none;
+  height: var(--sp-bar-h);
+  padding-inline: 0.5rem;
+  border-bottom: 1px solid var(--sp-border);
+}
+.sp-sheet-title {
+  flex: 1;
+  min-width: 0;
+  padding-inline-start: 0.25rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.sp-sheet-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem;
+}
+.sp-sheet-label {
+  padding: 0.5rem 0.25rem 0;
+  color: var(--sp-quiet);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.sp-sheet-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex: none;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--sp-border);
+}
+.sp-handle.sp-handle--sheet {
+  display: none;
+}
+.sp-shell[data-sp-sheet="open"] > .sp-handle.sp-handle--sheet {
+  display: block;
+}
+/* Where there is no room beside the page the sheet lies over it: on a medium frame with the
+   page dimmed, on a wide one that is still too narrow (data-sp-over) with a shadow only. */
+.sp-shell-scrim {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  background: rgb(0 0 0 / 0.5);
+}
+.sp-shell:is([data-sp-layout="medium"], [data-sp-over="true"]) > .sp-sheet {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 30;
+  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+}
+.sp-shell:is([data-sp-layout="medium"], [data-sp-over="true"]) > .sp-handle.sp-handle--sheet {
+  display: none;
+}
+.sp-shell[data-sp-layout="medium"][data-sp-sheet="open"] > .sp-shell-scrim {
+  display: block;
+}
+
+/* == The shell on a phone ==
+   One bar of ours with a hamburger, as the webmail's own apps have; the webmail's rail is
+   at the foot. Bulwark 1.22.2 gives a plugin no way into the webmail's own phone bar
+   (PhoneAppHeader's "leading" place is not filled for a plugin page), so this bar sits
+   right under it, as its second line: 44 px, the same ground. It holds the hamburger (or
+   the back arrow inside an item), the name of the place, and icon buttons; never a link out.
+   The top bar is not drawn. With a list, the list is the first screen and a row opens the
+   main view over it (data-sp-view="detail" on the shell). The sheet fills the frame. */
+.sp-phonebar {
+  display: none;
+  align-items: center;
+  gap: 0.25rem;
+  flex: none;
+  height: 2.75rem;
+  padding-inline: 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--sp-border);
+  background: var(--sp-shell-bg);
+}
+.sp-phonebar-title {
+  flex: 1;
+  min-width: 0;
+  padding-inline-start: 0.25rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+}
+.sp-phonebar .sp-bar-button {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.sp-phonebar .sp-bar-button > svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.sp-phonebar [data-sp-back] {
+  display: none;
+}
+@media (width < 600px) {
+  .sp-shell .sp-phonebar {
+    display: flex;
+  }
+  .sp-shell .sp-top,
+  .sp-shell > .sp-handle,
+  .sp-shell .sp-handle.sp-handle--list {
+    display: none;
+  }
+  .sp-shell .sp-list {
+    flex: 1 1 auto;
+    min-width: 0;
+    border-inline-end: 0;
+  }
+  .sp-shell .sp-main {
+    min-width: 0;
+  }
+  .sp-shell:not([data-sp-view="detail"]) .sp-body:has(> .sp-list) > .sp-main,
+  .sp-shell[data-sp-view="detail"] .sp-body > .sp-list {
+    display: none;
+  }
+  .sp-shell[data-sp-view="detail"] .sp-phonebar [data-sp-back] {
+    display: inline-flex;
+  }
+  .sp-shell[data-sp-view="detail"] .sp-phonebar [data-sp-menu-button] {
+    display: none;
+  }
+  .sp-shell > .sp-sheet {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    width: auto;
+    border-inline-start: 0;
+  }
+  .sp-shell .sp-sheet-head {
+    height: 3.25rem;
+  }
+  .sp-shell .sp-sheet-head .sp-top-button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+@media (pointer: coarse) {
+  .sp-shell .sp-head-action,
+  .sp-top-button {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+  .sp-search {
+    height: 2.75rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-skeleton {
+    animation: none;
+  }
+  .sp-top-button {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .sp-row[aria-selected="true"],
+  .sp-row[data-checked="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .sp-top-button[aria-pressed="true"] {
+    outline: 1px solid Highlight;
+  }
+  .sp-skeleton {
+    border: 1px solid CanvasText;
   }
 }
