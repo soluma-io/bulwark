@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.11.0 (2026-12-03)
+
+- Parent items: a menu item that holds items is drawn like any menu item (the item font and size, its
+  icon) with a chevron after its name that is always shown, down when open and to the side when closed.
+- Its children stand one step in (24 px, so a child's icon is under the parent's name) with a quiet
+  line down from the parent's icon and a short elbow into each child. Items directly under a section
+  header are not indented.
+- Where: a shared mailbox's account in Mail (it was drawn as a section header), each account where
+  several are signed in (Mail, Calendar, Contacts), the books an account shares in Contacts, Mail
+  folders with folders inside, My files and Files folders with folders inside.
+- An account row folds or opens with a click anywhere on it. A folder is a place: its row still opens
+  it, and its arrow, now after the name, folds it.
+- A Mail row's depth is read from `data-depth` where Bulwark sets it (Soluma's webmail image) and
+  from Bulwark's inline indent otherwise, five levels deep.
+- Two values in skin.css turn it: `--sol-nest-step`, `--sol-guide`.
+- The folded folder pane's count bubbles are drawn like the rail's: the Sunrise's middle step with a
+  dark numeral, instead of an ink bubble.
+- Phones: the page no longer scrolls sideways when the bottom bar holds more apps than fit. The names
+  hidden under the icons had been placed outside the row that scrolls, which made the page as wide as
+  the whole row (a fault of 1.8.2).
+- Phones: a short rule stands before Settings at the end of the bottom bar, and the scrolling icons fade
+  out as they reach it.
+
+Why: Cameron, 2026-12-03, with the CRM's "Automations" as the model: "This is the pattern for menu
+items that contain nested items. Parent item has always visible carrot."
+
 ## 1.10.0 (2026-12-03)
 
 - Section headers in every side pane follow one standard (Folders, Tags, a plugin's section, My

@@ -1,4 +1,4 @@
-/* Side panel kit 1.5.0 for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
+/* Side panel kit 1.6.0 for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
    SPDX-License-Identifier: AGPL-3.0-only
 
    A plugin's own side panel, drawn inside its sandboxed frame so that it reads as one of
@@ -762,6 +762,162 @@
 .sp-notice button:focus-visible {
   outline: 2px solid var(--sp-ring);
   outline-offset: 2px;
+}
+
+/* == A parent item and its children (kit 1.6.0; themes/soluma-sunrise 1.11.0 "Parent items") ==
+   A menu item that holds items: Soluma's pattern, in any theme. The parent looks like any
+   item (the item font and size, its icon) with a chevron after its name that is always
+   drawn, down when open and to the side when closed. Its children stand one step in
+   (24 px: an icon and its gap, so a child's icon is under the parent's name) and a quiet
+   line runs down from the parent's icon with a short elbow into each child; the last child
+   ends it. Items directly under a section heading are not indented.
+
+   A parent that only folds: the row is the toggle.
+     <div class="sp-tree" data-sp-tree="automations">
+       <button type="button" class="sp-item sp-parent">icon, <span class="sp-item-label">…</span></button>
+       <div class="sp-children"> …items, or another sp-tree… </div>
+     </div>
+   A parent that is also a place: the row holds the link and, after it, the toggle.
+     <div class="sp-tree" data-sp-tree="projects">
+       <div class="sp-item sp-parent">
+         <a class="sp-parent-link" href="…">icon, <span class="sp-item-label">…</span></a>
+         <button type="button" class="sp-parent-toggle" aria-label="Projects, folders"></button>
+       </div>
+       <div class="sp-children">…</div>
+     </div>
+   mountPanel (or attachTree) adds the chevrons, aria-expanded and aria-controls, and keeps
+   what is folded. Four levels of children are drawn.
+
+   --sp-nest-step  one indent step;  --sp-guide  the line's colour. */
+.sp-tree {
+  --sp-nest-step: 24px;
+  --sp-guide: color-mix(in oklab, var(--sp-fg) 16%, transparent);
+}
+.sp-children {
+  --sp-d: 1;
+}
+.sp-children .sp-children {
+  --sp-d: 2;
+}
+.sp-children .sp-children .sp-children {
+  --sp-d: 3;
+}
+.sp-children .sp-children .sp-children .sp-children {
+  --sp-d: 4;
+}
+.sp-children[hidden] {
+  display: none;
+}
+.sp-children > .sp-item,
+.sp-children > .sp-tree > .sp-parent {
+  position: relative;
+  padding-inline-start: calc(28px + var(--sp-d) * var(--sp-nest-step));
+}
+.sp-children > .sp-tree {
+  position: relative;
+}
+/* The name ends where it ends, so the chevron stands right after it; what a row carries
+   at its end (a count, a dot) stays at the end. */
+.sp-parent > .sp-item-label,
+.sp-parent-link > .sp-item-label {
+  flex: 0 1 auto;
+}
+.sp-parent > .sp-chevron,
+.sp-parent-toggle > .sp-chevron {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.sp-parent > .sp-chevron {
+  margin-inline-start: -0.25rem;
+}
+.sp-parent[aria-expanded="true"] > .sp-chevron-closed,
+.sp-parent[aria-expanded="false"] > .sp-chevron-open,
+.sp-parent-toggle[aria-expanded="true"] > .sp-chevron-closed,
+.sp-parent-toggle[aria-expanded="false"] > .sp-chevron-open {
+  display: none;
+}
+.sp-parent > .sp-chevron:dir(rtl).sp-chevron-closed,
+.sp-parent-toggle > .sp-chevron:dir(rtl).sp-chevron-closed {
+  transform: scaleX(-1);
+}
+.sp-parent > :is(.sp-chevron-closed, .sp-parent-toggle) + * {
+  margin-inline-start: auto;
+}
+/* A parent that is a place: the link is the row's name, the toggle a small button after it. */
+.sp-parent-link {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.sp-parent-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  margin-inline-start: -0.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--sp-quiet);
+  cursor: pointer;
+}
+.sp-parent-toggle:hover {
+  background: var(--sp-muted);
+  color: var(--sp-fg);
+}
+.sp-parent-link:focus-visible,
+.sp-parent-toggle:focus-visible {
+  outline: 2px solid var(--sp-ring);
+  outline-offset: 2px;
+}
+/* The line. Every child but the last carries its level's line past itself (and past what
+   is inside it); each child's row has the elbow, and the last one's turns the corner.
+   Offsets are from the row's padding box: the 2 px start edge is outside it. */
+.sp-children > :not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(35px + (var(--sp-d) - 1) * var(--sp-nest-step));
+  width: 1px;
+  background: var(--sp-guide);
+  pointer-events: none;
+}
+.sp-children > .sp-tree:not(:last-child)::before {
+  inset-inline-start: calc(37px + (var(--sp-d) - 1) * var(--sp-nest-step));
+}
+.sp-children > .sp-item::after,
+.sp-children > .sp-tree > .sp-parent::after {
+  content: "";
+  position: absolute;
+  inset-block: 0 50%;
+  inset-inline-start: calc(35px + (var(--sp-d) - 1) * var(--sp-nest-step));
+  width: 9px;
+  border-block-end: 1px solid var(--sp-guide);
+  pointer-events: none;
+}
+.sp-children > .sp-item:last-child::after,
+.sp-children > .sp-tree:last-child > .sp-parent::after {
+  border-inline-start: 1px solid var(--sp-guide);
+  border-end-start-radius: 5px;
+}
+@media (forced-colors: active) {
+  .sp-tree {
+    --sp-guide: CanvasText;
+  }
 }
 
 /* == Alert ==

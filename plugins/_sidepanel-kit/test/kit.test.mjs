@@ -347,6 +347,72 @@ for (const combo of COMBOS) {
   check(`${combo}: "open in the full app" is a named 24 px button in the footer, between the name and Sign out, not in the header`, full.place === 1 && full.of === 3 && !full.inHead && full.label === 'Open in the full app' && full.title === full.label && full.width === '24px' && full.color === c.quiet, full);
   await page.mouse.move(900, 600);
 
+  // Parent items: a menu item with items inside (in any theme).
+  const tree = () => page.evaluate(() => {
+    const q = (d) => document.querySelector(`[data-demo="${d}"]`);
+    const r = (el) => el.getBoundingClientRect(); const cs = getComputedStyle;
+    const shown = (el) => !!el && el.getClientRects().length > 0;
+    const parent = q('parent'); const flat = q('flat'); const first = q('child-first'); const last = q('child-last'); const linkRow = q('parent-link-row'); const toggle = q('parent-toggle'); const grand = q('grandchild'); const grandLast = q('grandchild-last');
+    const chev = (el, open) => el.querySelector(`:scope > .sp-chevron-${open ? 'open' : 'closed'}`);
+    const label = (el) => el.querySelector('.sp-item-label'); const icon = (el) => el.querySelector('.sp-item-icon');
+    const open = parent.getAttribute('aria-expanded') === 'true'; const c = chev(parent, open); const pl = cs(label(parent)); const fl = cs(label(flat));
+    const line = (el, pseudo) => { const x = cs(el, pseudo); return { content: x.content, left: x.insetInlineStart, top: x.top, bottom: x.bottom, w: x.width, bg: x.backgroundColor, bottomEdge: `${x.borderBottomWidth} ${x.borderBottomStyle} ${x.borderBottomColor}`, startEdge: `${x.borderInlineStartWidth} ${x.borderInlineStartStyle}`, radius: x.borderEndStartRadius }; };
+    return {
+      open, controls: parent.getAttribute('aria-controls') === parent.nextElementSibling.id, kidsHidden: parent.nextElementSibling.hidden,
+      same: pl.fontSize === fl.fontSize && pl.fontWeight === fl.fontWeight && pl.color === fl.color && pl.fontFamily === fl.fontFamily && r(parent).height === r(flat).height && r(icon(parent)).left === r(icon(flat)).left,
+      chev: { shown: shown(c), other: shown(chev(parent, !open)), w: cs(c).width, opacity: cs(c).opacity, after: Math.round(r(c).left - r(label(parent)).right), color: cs(c).color },
+      countAtEnd: Math.round(r(parent).right - r(parent.querySelector('.sp-count')).right),
+      step: shown(first) ? Math.round(r(icon(first)).left - r(icon(parent)).left) : null, underName: shown(first) ? Math.round(r(icon(first)).left - r(label(parent)).left) : null,
+      step2: shown(grand) ? Math.round(r(icon(grand)).left - r(icon(linkRow)).left) : null, linkRowStep: shown(linkRow) ? Math.round(r(icon(linkRow)).left - r(icon(parent)).left) : null,
+      lineX: shown(first) ? Math.round(parseFloat(cs(first, '::after').insetInlineStart) + 2 + 0.5 - (r(icon(parent)).left - r(parent).left + 8)) : null,
+      first: shown(first) ? { pass: line(first, '::before'), elbow: line(first, '::after') } : null,
+      last: shown(last) ? { pass: line(last, '::before'), elbow: line(last, '::after') } : null,
+      mid: shown(linkRow) ? { pass: line(linkRow.parentElement, '::before'), elbow: line(linkRow, '::after') } : null,
+      grandLast: shown(grandLast) ? line(grandLast, '::after') : null,
+      link: shown(toggle) ? { expanded: toggle.getAttribute('aria-expanded'), label: toggle.getAttribute('aria-label'), w: cs(toggle).width, after: Math.round(r(toggle).left - r(label(linkRow)).right), chevShown: shown(chev(toggle, toggle.getAttribute('aria-expanded') === 'true')), kidsHidden: linkRow.nextElementSibling.hidden } : null,
+    };
+  });
+  const guide = await probe(page, 'color-mix(in oklab, var(--color-foreground) 16%, transparent)');
+  await page.mouse.move(900, 600);
+  await still(page);
+  const t0 = await tree();
+  check(`${combo}: a parent item looks like any item (font, size, colour, height, icon place) with a 12 px chevron right after its name, drawn at rest, and its count still at the end`,
+    t0.open && t0.controls && t0.same && t0.chev.shown && !t0.chev.other && t0.chev.w === '12px' && t0.chev.opacity === '1' && t0.chev.after >= 0 && t0.chev.after <= 8 && t0.chev.color === c.quiet && t0.countAtEnd === 8, t0);
+  check(`${combo}: its children stand one step in (24 px: a child's icon under the parent's name), a child's children one more, and a parent among children stands with them`,
+    t0.step === 24 && t0.underName === 0 && t0.step2 === 24 && t0.linkRowStep === 24, { step: t0.step, underName: t0.underName, step2: t0.step2, linkRowStep: t0.linkRowStep });
+  const elbow = (e) => e && e.content !== 'none' && e.w === '9px' && e.bottomEdge === `1px solid ${guide}`;
+  check(`${combo}: a quiet line runs down from the parent's icon with an elbow into each child: it passes every child but the last (a parent among them too, with what it holds) and the last child turns the corner`,
+    t0.lineX === 0 && elbow(t0.first.elbow) && t0.first.pass.content !== 'none' && t0.first.pass.w === '1px' && t0.first.pass.bg === guide && t0.first.elbow.startEdge.startsWith('0px')
+    && elbow(t0.mid.elbow) && t0.mid.pass.content !== 'none' && t0.mid.pass.bg === guide
+    && elbow(t0.last.elbow) && t0.last.pass.content === 'none' && t0.last.elbow.startEdge === '1px solid' && t0.last.elbow.radius === '5px'
+    && elbow(t0.grandLast) && t0.grandLast.startEdge === '1px solid', { lineX: t0.lineX, first: t0.first, mid: t0.mid, last: t0.last, grandLast: t0.grandLast, guide });
+  await page.screenshot({ path: path.join(out, `parent-items-${theme}-${mode}-open.png`), clip: { x: 0, y: 0, width: 300, height: 720 } });
+  // The second form: the name is a place of its own, the small button after it folds.
+  let opened = 0;
+  await page.exposeFunction(`spDemoOpened_${theme.replace(/\W/g, '')}_${mode}`, () => { opened += 1; });
+  await page.evaluate((fn) => document.querySelector('[data-demo="parent-link"]').addEventListener('click', () => window[fn]()), `spDemoOpened_${theme.replace(/\W/g, '')}_${mode}`);
+  await page.click('[data-demo="parent-link"]');
+  const tLink = await tree();
+  await page.click('[data-demo="parent-toggle"]');
+  const tLinkFolded = await tree();
+  check(`${combo}: a parent that is a place: a click on its name opens it and folds nothing; its 20 px button after the name (named, with the chevron) folds it`,
+    opened === 1 && tLink.link.expanded === 'true' && !tLink.link.kidsHidden && tLink.link.w === '20px' && tLink.link.after >= 0 && tLink.link.after <= 8 && !!tLink.link.label && tLink.link.chevShown
+    && tLinkFolded.link.expanded === 'false' && tLinkFolded.link.kidsHidden && tLinkFolded.link.chevShown && tLinkFolded.step2 === null, { opened, before: tLink.link, after: tLinkFolded.link });
+  await page.click('[data-demo="parent-toggle"]');
+  // The first form: a click anywhere on the row folds; the chevron turns and stays drawn.
+  const pBox = await page.locator('[data-demo="parent"]').boundingBox();
+  await page.mouse.click(pBox.x + pBox.width - 40, pBox.y + pBox.height / 2);
+  await page.mouse.move(900, 600);
+  await still(page);
+  const tFolded = await tree();
+  await page.screenshot({ path: path.join(out, `parent-items-${theme}-${mode}-folded.png`), clip: { x: 0, y: 0, width: 300, height: 720 } });
+  await page.focus('[data-demo="parent"]');
+  await page.keyboard.press('Enter');
+  const tBack = await tree();
+  check(`${combo}: a parent that only folds: a click anywhere on its row folds it (children gone, the chevron to the side and still drawn), Enter opens it again`,
+    !tFolded.open && tFolded.kidsHidden && tFolded.step === null && tFolded.chev.shown && !tFolded.chev.other && tFolded.chev.opacity === '1' && tBack.open && !tBack.kidsHidden && tBack.step === 24, { folded: tFolded.chev, open: tBack.open });
+  await page.mouse.move(900, 600);
+
   // The accordion.
   const toggle = page.locator('.sp-section[data-sp-section="people"] .sp-section-toggle');
   const before = await page.evaluate(() => { const s = document.querySelector('.sp-section[data-sp-section="people"]'); const t = s.querySelector('.sp-section-toggle'); const b = s.querySelector('.sp-section-body'); return { expanded: t.getAttribute('aria-expanded'), controls: t.getAttribute('aria-controls') === b.id, hidden: b.hidden, open: getComputedStyle(t.querySelector('.sp-chevron-open')).display, closed: getComputedStyle(t.querySelector('.sp-chevron-closed')).display }; });
