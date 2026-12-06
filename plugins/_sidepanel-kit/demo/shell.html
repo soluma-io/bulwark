@@ -1,7 +1,8 @@
 <!doctype html>
 <!-- Shell kit demo (soluma-io/bulwark, plugins/_sidepanel-kit). SPDX-License-Identifier: AGPL-3.0-only
-     A stand-in for a plugin page's frame, drawn with the shell of the kit 2.0: the panel with its entity head and
-     account menu, the top bar, the secondary panel (a list), the main view and the sheet. The theme arrives the way
+     A stand-in for a plugin page's frame, drawn with the shell of the kit 2.1: the panel with its entity head and
+     account menu, the top bar, the secondary panel (a list), the main view and the sheet (its head: icon tile, title, X;
+     its footer bar with the main action, its shortcut and a ⋮). The theme arrives the way
      a frame gets it (themes.json, replayed as Bulwark's themeSnapshotToCSS writes it). Serve the kit folder:
        python3 -m http.server 19180 --bind 127.0.0.1 --directory plugins/_sidepanel-kit
      and open demo/shell.html. Query: ?theme=soluma-sunrise&mode=dark&state=loading|empty|error&framed=1&sheet=1
@@ -19,8 +20,6 @@
   .demo-read p { margin: 0 0 0.75rem; color: var(--color-muted-foreground, #59687c); }
   .demo-frame { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .demo-frame-bar { box-sizing: border-box; height: 48px; display: flex; align-items: center; padding: 12px 12px 12px 16px; font-weight: 500; }
-  .demo-field { display: flex; flex-direction: column; gap: 0.25rem; color: var(--color-muted-foreground, #59687c); font-size: 0.75rem; font-weight: 500; }
-  .demo-field input { height: 2rem; padding: 0 0.5rem; border: 1px solid var(--color-input, #cbd5e1); border-radius: 0.5rem; background: transparent; color: var(--color-foreground, #0f172a); font: inherit; font-size: 0.8125rem; }
 </style>
 </head>
 <body>
@@ -93,18 +92,20 @@
   <div class="sp-handle sp-handle--sheet"></div>
   <aside class="sp-sheet" aria-label="Details" id="sheet">
     <div class="sp-sheet-head">
-      <button type="button" class="sp-top-button" data-sp-sheet-close aria-label="Close side panel" title="Close" data-demo="sheet-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12"/><path d="M15 4v16"/><path d="M9 10l2 2l-2 2"/></svg></button>
-      <span class="sp-sheet-title">Details</span>
+      <button type="button" class="sp-top-button" data-sp-sheet-back aria-label="Back" title="Back" data-demo="sheet-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l14 0"/><path d="M5 12l6 6"/><path d="M5 12l6 -6"/></svg></button>
+      <span class="sp-sheet-icon" data-demo="sheet-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 9h.01"/><path d="M11 12h1v4h1"/></svg></span>
+      <span class="sp-sheet-title" id="sheet-title">Details</span>
+      <button type="button" class="sp-top-button" data-sp-sheet-close aria-label="Close" title="Close (Esc)" data-demo="sheet-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></button>
     </div>
-    <div class="sp-sheet-body">
-      <label class="demo-field">Label<input value="Value"></label>
-      <label class="demo-field">Label<input value="Value"></label>
+    <div class="sp-sheet-body" id="sheet-body">
+      <label class="sp-field"><span class="sp-field-label">Label</span><input class="sp-input" value="Value"></label>
+      <label class="sp-field"><span class="sp-field-label">Label</span><input class="sp-input" value="Value"></label>
+      <button type="button" class="sp-btn sp-btn--outline sp-btn--sm" data-demo="second-view" style="align-self: flex-start">A second view</button>
     </div>
-    <div class="sp-sheet-foot"><button type="button" class="sp-btn sp-btn--outline sp-btn--sm" data-sp-sheet-close>Cancel</button><button type="button" class="sp-btn sp-btn--sm">Save</button></div>
   </aside>
 </div>
 <script type="module">
-import { mountShell, alertEl } from '../sidepanel.js';
+import { mountShell, alertEl, loadingLine } from '../sidepanel.js';
 
 // Bulwark's themeSnapshotToCSS (lib/plugin-sandbox/host-theme.ts:116-134), as the frame runtime replays it.
 function snapshotCss(s) {
@@ -125,15 +126,9 @@ const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls)
 const state = params.get('state') || 'rows';
 const rows = $('rows');
 if (state === 'loading') {
+  // Rule 12: the bars at once, the body empty or one quiet line; no skeletons.
   $('count').textContent = '';
-  for (let i = 0; i < 6; i += 1) {
-    const row = el('div', 'sp-row');
-    const lead = el('span', 'sp-skeleton'); lead.style.cssText = 'width:1.75rem;height:1.75rem;border-radius:9999px';
-    const text = el('span', 'sp-row-text');
-    const a = el('span', 'sp-skeleton'); a.style.width = `${50 + (i * 13) % 30}%`;
-    const b = el('span', 'sp-skeleton'); b.style.width = `${60 + (i * 17) % 30}%`;
-    text.append(a, b); row.append(lead, text); rows.append(row);
-  }
+  const line = loadingLine(); line.dataset.demo = 'loading'; rows.append(line);
 } else if (state === 'empty') {
   $('count').textContent = 'No items';
   const empty = el('div', 'sp-list-empty'); empty.dataset.demo = 'empty';
@@ -175,9 +170,21 @@ const api = { storage: {
   get: async (key) => { try { return JSON.parse(localStorage.getItem('shell-demo:' + key)); } catch { return null; } },
   set: async (key, value) => { localStorage.setItem('shell-demo:' + key, JSON.stringify(value)); },
 } };
+window.demoRuns = [];
+const footer = {
+  primary: { label: 'Save', onClick: () => window.demoRuns.push('save') },
+  menu: [{ label: 'Duplicate', onClick: () => window.demoRuns.push('duplicate') }, 'separator', { label: 'Delete', danger: true, onClick: () => window.demoRuns.push('delete') }],
+};
 const shell = await mountShell($('root'), {
   api, name: 'demo', labels: { panel: 'Resize the panel', list: 'Resize the list', sheet: 'Resize the sheet' },
   onOpen: (id, row) => { const t = $('title'); if (t) t.textContent = row.querySelector('.sp-row-title').textContent; },
+  sheetFooter: footer,
+  onSheetBack: () => { shell.sheet.showBack(false); $('sheet-title').textContent = 'Details'; shell.sheet.setFooter(footer); },
+});
+// A second view inside the sheet: the back arrow shows; its own main action.
+document.querySelector('[data-demo="second-view"]').addEventListener('click', () => {
+  shell.sheet.showBack(true); $('sheet-title').textContent = 'Second view';
+  shell.sheet.setFooter({ primary: { label: 'Confirm', onClick: () => window.demoRuns.push('confirm') } });
 });
 window.spShell = shell;
 if (params.get('sheet') === '1') shell.sheet.open(document.querySelector('[data-demo="details"]'));

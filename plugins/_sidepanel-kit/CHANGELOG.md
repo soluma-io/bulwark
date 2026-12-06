@@ -1,5 +1,22 @@
 # Side panel kit: changes
 
+## 2.1.0 (2026-12-06)
+
+Design-kit system rules 3, 10 to 14 (soluma-io/design-kit shell/SPEC.md section 0).
+
+- **The sheet's head and footer.** The head is the entity's icon on a tile (`.sp-sheet-icon`, not a button), the
+  title, and an X at its end that closes it; a back arrow (`[data-sp-sheet-back]`, `showBack(on)`, `onBack`) for a
+  second view. Both bars take the top bar's colour. `sheetFooter(sheet, { primary, menu })` and `setFooter` put the
+  action that carries the sheet out at the footer's end with its shortcut (Ctrl or Cmd+Enter) and a ⋮ before it; a
+  menu with no room below opens above its button.
+- **No skeletons (rule 12).** `.sp-skeleton` and its pulse are gone; `loadingLine(text)` is the one quiet line a body
+  shows while it loads.
+- **Configuration pages (rules 13 and 14).** Path left, title centred, centred icon tabs (`attachTabs`, "+N More"
+  where they do not fit, sideways scrolling on a phone), one centred column of 760, switches (`attachSwitch`),
+  settings that save themselves (`attachAutosave`, an error under its field), Danger zone, and lists with a search
+  (`attachTableSearch`) over a plain table whose rows link to their pages. Demo `demo/config.html`, test
+  `test/config.test.mjs`.
+
 ## 2.0.2 (2026-12-04)
 
 - **The head's mark stays the Sunrise.** Only its tile turns with the theme (dark on light, light on dark); the glyph

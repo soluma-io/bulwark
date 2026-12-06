@@ -1,4 +1,4 @@
-// Shell kit 2.0.2 (the side panel kit, grown) for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
+// Shell kit 2.1.0 (the side panel kit, grown) for Bulwark plugins (soluma-io/bulwark, plugins/_sidepanel-kit).
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The behaviour that goes with sidepanel.css, with no dependency and no framework:
@@ -16,9 +16,18 @@
 //   shellStore(api, name)   the widths of the panel, the list and the sheet, and what is folded
 //   watchLayout(root, fn)   wide, medium or phone, from the frame's own width; data-sp-layout on the root
 //   attachList(list, …)     a list of rows: open, the arrow keys, picking several, the bulk bar
-//   attachSheet(sheet, …)   the sheet: opened by its icon buttons, Escape, the focus, pressed state
+//   attachSheet(sheet, …)   the sheet: opened by its icon buttons, closed by its X or Escape, the focus,
+//                           pressed state; its back arrow; its footer (setFooter) and Ctrl or Cmd+Enter (2.1)
+//   sheetFooter(sheet, …)   the sheet's footer bar: the main action, its shortcut, a ⋮ menu (2.1)
 //   mountShell(root, …)     all of it for a page written as plain HTML
 //   sunriseMark(svg)        the head's mark drawn in the Sunrise, on its tile (2.0.2)
+// Configuration pages (2.1, rules 13 and 14):
+//   attachTabs(nav, …)      centred tabs, the ones that do not fit folded into "+N More"
+//   attachSwitch(button, …) a switch (role="switch"): aria-checked, click and keys
+//   attachAutosave(ctl, …)  a control that saves itself: text half a second after typing stops,
+//                           a switch or a select at once; a refused save shows under the field
+//   attachTableSearch(…)    a configuration list's search: rows that do not match are hidden
+//   loadingLine(text)       the one quiet line a body shows while it loads (no skeletons)
 // A plugin drawn with React uses panelStore and attachResize and keeps its own state; one
 // drawn as plain DOM calls mountPanel.
 //
@@ -34,7 +43,7 @@ export const WIDTH_MAX = 400;
 export const WIDTH_DEFAULT = 256;
 /** One arrow key press (resize-handle.tsx:35). */
 export const KEYBOARD_STEP = 10;
-export const KIT_VERSION = '2.0.2';
+export const KIT_VERSION = '2.1.0';
 
 const WIDTH_KEY = 'width';
 const FOLDED_KEY = 'folded';
@@ -207,11 +216,14 @@ export function attachMenu(button, menu) {
   menu.hidden = true;
   const place = () => {
     const at = button.getBoundingClientRect();
-    const width = menu.getBoundingClientRect().width;
+    const { width, height } = menu.getBoundingClientRect();
     const rtl = view.getComputedStyle(button).direction === 'rtl';
     const left = Math.max(4, Math.min(rtl ? at.left : at.right - width, view.innerWidth - width - 4));
+    // Under the button; over it where there is no room below (a ⋮ in the sheet's footer).
+    const below = at.bottom + 4;
+    const top = below + height > view.innerHeight - 4 && at.top - 4 - height >= 4 ? at.top - 4 - height : below;
     menu.style.left = `${Math.round(left)}px`;
-    menu.style.top = `${Math.round(at.bottom + 4)}px`;
+    menu.style.top = `${Math.round(top)}px`;
   };
   const close = (refocus = false) => {
     if (!isOpen()) return;
@@ -910,16 +922,130 @@ export function attachList(list, { onOpen, onSelect } = {}) {
   };
 }
 
+/** Tabler's dots-vertical and arrow-left (MIT): the footer's ⋮ and the head's back arrow. */
+export const DOTS_PATHS = Object.freeze(['M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0', 'M12 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0', 'M12 5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0']);
+export const BACK_PATHS = Object.freeze(['M5 12l14 0', 'M5 12l6 6', 'M5 12l6 -6']);
+
+/** True on a Mac (and an iPad), where the shortcut is Cmd+Enter; Ctrl+Enter elsewhere. */
+export function isMac(view = globalThis) {
+  const nav = view.navigator || {};
+  return /mac|iphone|ipad/i.test((nav.userAgentData && nav.userAgentData.platform) || nav.platform || '');
+}
+/** The shortcut's hint as the footer's main action shows it: "⌘⏎" on a Mac, "Ctrl ⏎" elsewhere. */
+export function shortcutHint(view = globalThis) {
+  return isMac(view) ? '⌘⏎' : 'Ctrl ⏎';
+}
+
+/**
+ * The sheet's footer bar (rule 3, kit 2.1): the action that carries the sheet's work out (Create,
+ * Save, Send, Confirm) at the end, with its shortcut, and a ⋮ before it for the rest. Nothing of a
+ * sheet's work floats under its content. Fills the sheet's .sp-sheet-foot (made when missing,
+ * after .sp-sheet-body) and hides it when there is nothing to show.
+ *   primary: { label, onClick, disabled, busy, shortcut = true }
+ *   menu:    [{ label, onClick, danger, disabled } | 'separator']
+ *   menuLabel: the ⋮'s accessible name ("More actions")
+ * Returns { set(options), clear(), run(), detach() }. run() is what Ctrl or Cmd+Enter does: the
+ * main action, unless it is disabled.
+ */
+export function sheetFooter(sheet, options = {}) {
+  const doc = sheet.ownerDocument;
+  const view = doc.defaultView;
+  let foot = sheet.querySelector(':scope > .sp-sheet-foot');
+  if (!foot) {
+    foot = doc.createElement('div');
+    foot.className = 'sp-sheet-foot';
+    const body = sheet.querySelector(':scope > .sp-sheet-body');
+    if (body) body.after(foot); else sheet.appendChild(foot);
+  }
+  const menuId = `${sheet.id || 'sp-sheet'}-more`;
+  let menuOff = null;
+  let primaryButton = null;
+  let current = {};
+  const clearOut = () => {
+    if (menuOff) { menuOff(); menuOff = null; }
+    doc.getElementById(menuId)?.remove();
+    foot.replaceChildren();
+    primaryButton = null;
+  };
+  const set = (next = {}) => {
+    current = next;
+    clearOut();
+    const { primary, menu = [], menuLabel = 'More actions' } = next;
+    const entries = menu.filter(Boolean);
+    if (entries.length) {
+      const more = foot.appendChild(doc.createElement('button'));
+      more.type = 'button';
+      more.className = 'sp-top-button';
+      more.dataset.spSheetMore = '';
+      more.setAttribute('aria-label', menuLabel);
+      more.title = menuLabel;
+      more.appendChild(glyphs(doc, DOTS_PATHS, ''));
+      const list = doc.createElement('div');
+      list.className = 'sp-menu';
+      list.id = menuId;
+      list.setAttribute('aria-label', menuLabel);
+      for (const entry of entries) {
+        if (entry === 'separator') { list.appendChild(doc.createElement('div')).className = 'sp-menu-separator'; continue; }
+        const item = list.appendChild(doc.createElement('button'));
+        item.type = 'button';
+        item.className = entry.danger ? 'sp-menu-item sp-menu-item--danger' : 'sp-menu-item';
+        item.textContent = String(entry.label);
+        if (entry.disabled) item.disabled = true;
+        if (entry.onClick) item.addEventListener('click', entry.onClick);
+      }
+      // The menu sits in the shell, not in the sheet, so the sheet's own overflow never cuts it.
+      (sheet.closest('.sp-shell') || doc.body).appendChild(list);
+      menuOff = attachMenu(more, list).detach;
+    }
+    if (primary) {
+      const b = foot.appendChild(doc.createElement('button'));
+      b.type = 'button';
+      b.className = 'sp-btn sp-btn--xs';
+      b.dataset.spSheetPrimary = '';
+      b.appendChild(doc.createTextNode(String(primary.label)));
+      if (primary.shortcut !== false) {
+        const k = b.appendChild(doc.createElement('span'));
+        k.className = 'sp-kbd';
+        k.setAttribute('aria-hidden', 'true');
+        k.textContent = shortcutHint(view);
+        b.setAttribute('aria-keyshortcuts', isMac(view) ? 'Meta+Enter' : 'Control+Enter');
+      }
+      if (primary.disabled || primary.busy) b.disabled = true;
+      if (primary.busy) b.setAttribute('aria-busy', 'true');
+      if (primary.onClick) b.addEventListener('click', primary.onClick);
+      primaryButton = b;
+    }
+    foot.hidden = !primary && !entries.length;
+  };
+  const run = () => { if (primaryButton && !primaryButton.disabled && sheet.contains(primaryButton)) { primaryButton.click(); return true; } return false; };
+  // A footer written in the markup keeps its own buttons: its main action is the one marked data-sp-sheet-primary.
+  const marked = foot.querySelector('[data-sp-sheet-primary]');
+  if (options.primary || options.menu) set(options);
+  else if (marked) primaryButton = marked;
+  else if (!foot.children.length) foot.hidden = true;
+  return {
+    set,
+    clear: () => set({}),
+    run,
+    get: () => current,
+    detach: () => { if (menuOff) { menuOff(); menuOff = null; } doc.getElementById(menuId)?.remove(); },
+  };
+}
+
 /**
  * The sheet (.sp-sheet inside a .sp-shell). It is opened only by an icon button that shows what it
  * opens: `open(opener)` takes that button, which is pressed (aria-pressed) while the sheet is
- * open; the same button again, the collapse button in the sheet's head ([data-sp-sheet-close]),
+ * open; the same button again, the X at the end of the sheet's head ([data-sp-sheet-close]),
  * Escape, and on a medium frame a click on the dimmed page close it. The focus goes into the
  * sheet when it opens and back to the opener when it closes. Closed, it is not drawn.
+ * The head (kit 2.1, rule 11): .sp-sheet-icon (the entity's icon on a tile, not a button), the
+ * .sp-sheet-title, the X last; a [data-sp-sheet-back] button first, shown with `showBack(true)`
+ * while a second view is open, calls `onBack`. The footer (rule 3): `setFooter({ primary, menu })`
+ * (see sheetFooter); Ctrl or Cmd+Enter inside the sheet runs the main action.
  * `onChange(open, opener)` is told of every change. Returns { open(opener), close(), toggle(opener),
- * isOpen(), detach() }.
+ * isOpen(), setFooter(options), footer, showBack(on), detach() }.
  */
-export function attachSheet(sheet, { onChange } = {}) {
+export function attachSheet(sheet, { onChange, onBack, footer: footerOptions } = {}) {
   const doc = sheet.ownerDocument;
   const shell = sheet.closest('.sp-shell') || sheet.parentElement;
   let opener = null;
@@ -930,6 +1056,10 @@ export function attachSheet(sheet, { onChange } = {}) {
     scrim.setAttribute('aria-hidden', 'true');
     sheet.before(scrim);
   }
+  const footer = sheetFooter(sheet, footerOptions);
+  const back = sheet.querySelector(':scope > .sp-sheet-head > [data-sp-sheet-back]');
+  const showBack = (on) => { if (back) back.hidden = !on; };
+  if (back && !back.hasAttribute('data-sp-shown')) showBack(false);
   const isOpen = () => sheet.dataset.open === 'true';
   const press = (on) => { if (opener) opener.setAttribute('aria-pressed', on ? 'true' : 'false'); };
   const close = () => {
@@ -937,10 +1067,10 @@ export function attachSheet(sheet, { onChange } = {}) {
     sheet.dataset.open = 'false';
     delete shell.dataset.spSheet;
     press(false);
-    const back = opener;
+    const from = opener;
     opener = null;
-    if (back && doc.contains(back) && back.getClientRects().length > 0) back.focus();
-    if (onChange) onChange(false, back);
+    if (from && doc.contains(from) && from.getClientRects().length > 0) from.focus();
+    if (onChange) onChange(false, from);
   };
   const open = (from) => {
     if (isOpen() && from && from !== opener) press(false);
@@ -948,28 +1078,39 @@ export function attachSheet(sheet, { onChange } = {}) {
     sheet.dataset.open = 'true';
     shell.dataset.spSheet = 'open';
     press(true);
-    const first = sheet.querySelector('[data-sp-sheet-close]') || sheet.querySelector(FOCUSABLE);
+    const first = sheet.querySelector('.sp-sheet-head [data-sp-sheet-close]') || sheet.querySelector(FOCUSABLE);
     if (first) first.focus();
     if (onChange) onChange(true, opener);
   };
   const toggle = (from) => { if (isOpen() && (!from || from === opener)) close(); else open(from); };
   const onKeyDown = (e) => {
-    if (e.key !== 'Escape' || !isOpen() || e.defaultPrevented) return;
+    if (!isOpen() || e.defaultPrevented) return;
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
+      if (footer.run()) e.preventDefault();
+      return;
+    }
+    if (e.key !== 'Escape') return;
     // A menu that is open inside the sheet closes first (its own handler stops the key).
     e.preventDefault();
     close();
   };
-  const onClick = (e) => { if (e.target.closest('[data-sp-sheet-close]')) close(); };
+  const onClick = (e) => {
+    if (e.target.closest('[data-sp-sheet-close]')) close();
+    else if (back && e.target.closest('[data-sp-sheet-back]') && onBack) onBack();
+  };
   sheet.addEventListener('keydown', onKeyDown);
   sheet.addEventListener('click', onClick);
   scrim.addEventListener('click', close);
   if (!isOpen()) sheet.dataset.open = 'false';
   return {
-    open, close, toggle, isOpen,
+    open, close, toggle, isOpen, showBack,
+    footer,
+    setFooter: footer.set,
     detach: () => {
       sheet.removeEventListener('keydown', onKeyDown);
       sheet.removeEventListener('click', onClick);
       scrim.removeEventListener('click', close);
+      footer.detach();
     },
   };
 }
@@ -982,10 +1123,12 @@ export function attachSheet(sheet, { onChange } = {}) {
  * list's and the sheet's kept widths and handles (.sp-handle--list, .sp-handle--sheet), the list
  * (attachList) and the sheet (attachSheet; any [data-sp-sheet-open] button opens it, as its icon).
  * On a phone a row that opens shows the main view (data-sp-view="detail"); [data-sp-back] returns.
- * Options: api, name, labels { panel, list, sheet }, onOpen(id, row), onSelect(ids), skin.
+ * A configuration page's parts (2.1): every .sp-tabs (attachTabs) and .sp-switch (attachSwitch).
+ * Options: api, name, labels { panel, list, sheet }, onOpen(id, row), onSelect(ids), onSheetBack(),
+ * sheetFooter ({ primary, menu }, see sheetFooter), skin.
  * Returns { panel, list, sheet, layout(), showDetail(on), destroy() }.
  */
-export async function mountShell(root, { api, name = 'main', labels = {}, onOpen, onSelect, skin = true } = {}) {
+export async function mountShell(root, { api, name = 'main', labels = {}, onOpen, onSelect, onSheetBack, sheetFooter: footerOptions, skin = true } = {}) {
   const doc = root.ownerDocument;
   const offs = [];
   const store = shellStore(api, name);
@@ -1033,7 +1176,7 @@ export async function mountShell(root, { api, name = 'main', labels = {}, onOpen
   let sheet = null;
   if (sheetEl) {
     showSheet(sheetWidth);
-    sheet = attachSheet(sheetEl, { onChange: room });
+    sheet = attachSheet(sheetEl, { onChange: room, onBack: onSheetBack, footer: footerOptions });
     offs.push(sheet.detach);
     const sheetHandle = root.querySelector(':scope > .sp-handle.sp-handle--sheet');
     if (sheetHandle) {
@@ -1079,6 +1222,10 @@ export async function mountShell(root, { api, name = 'main', labels = {}, onOpen
   }));
   offs.push(() => { drawer?.detach(); drawer = null; });
 
+  // A configuration page's tabs and switches.
+  for (const nav of root.querySelectorAll('.sp-tabs')) offs.push(attachTabs(nav).detach);
+  for (const sw of root.querySelectorAll('.sp-switch')) offs.push(attachSwitch(sw).detach);
+
   return {
     panel, list, sheet,
     layout: () => layout,
@@ -1086,4 +1233,206 @@ export async function mountShell(root, { api, name = 'main', labels = {}, onOpen
     showDetail,
     destroy: () => { for (const off of offs.reverse()) off(); },
   };
+}
+
+/* == Configuration pages (kit 2.1, rules 13 and 14) == */
+
+/** The one quiet line a list, the main view or a sheet's body shows while it loads (rule 12): no skeletons. */
+export function loadingLine(text = 'Loading…', doc = document) {
+  const p = doc.createElement('p');
+  p.className = 'sp-loading';
+  p.setAttribute('role', 'status');
+  p.textContent = text;
+  return p;
+}
+
+/** Room the "+N More" button takes, and the gap between tabs (sidepanel.css .sp-tabs-row). */
+const MORE_ROOM = 96;
+const TAB_GAP = 4;
+
+/**
+ * Centred configuration tabs (.sp-tabs > .sp-tabs-row > a.sp-tab, the current one aria-current="page").
+ * Each tab is its own address (a link), so reload and back keep it. Tabs that do not fit fold into
+ * "+N More" with a chevron and a menu of the folded ones; the current tab always stays in the row,
+ * taking the last place when it would fold. On a phone (below 600 px) nothing folds: the row scrolls
+ * sideways. One tab only: the bar is not drawn. `label(n)` writes the button's text. Returns
+ * { update(), detach() }.
+ */
+export function attachTabs(nav, { label = (n) => `+${n} More` } = {}) {
+  const doc = nav.ownerDocument;
+  const view = doc.defaultView;
+  const row = nav.querySelector('.sp-tabs-row') || nav;
+  const tabs = () => [...row.querySelectorAll(':scope > .sp-tab:not(.sp-tabs-more)')];
+  if (tabs().length < 2) { nav.hidden = true; return { update() {}, detach() {} }; }
+  let more = row.querySelector(':scope > .sp-tabs-more');
+  if (!more) {
+    more = row.appendChild(doc.createElement('button'));
+    more.type = 'button';
+    more.className = 'sp-tab sp-tabs-more';
+    more.append(doc.createTextNode(''), glyph(doc, CHEVRON_DOWN, ''));
+  }
+  const menu = doc.createElement('div');
+  menu.className = 'sp-menu';
+  menu.id = `${nav.id || 'sp-tabs'}-more`;
+  menu.setAttribute('aria-label', nav.getAttribute('aria-label') || 'More tabs');
+  (nav.closest('.sp-shell') || doc.body).appendChild(menu);
+  const menuCtl = attachMenu(more, menu);
+  const update = () => {
+    const all = tabs();
+    for (const t of all) delete t.dataset.spFolded;
+    more.style.display = 'none';
+    if (view.innerWidth < PHONE_BELOW) return;
+    const room = nav.clientWidth - parseFloat(view.getComputedStyle(nav).paddingInlineStart) - parseFloat(view.getComputedStyle(nav).paddingInlineEnd);
+    const widths = all.map((t) => t.getBoundingClientRect().width + TAB_GAP);
+    if (widths.reduce((a, b) => a + b, 0) <= room) return;
+    let used = MORE_ROOM;
+    let fit = 0;
+    while (fit < widths.length && used + widths[fit] <= room) used += widths[fit++];
+    fit = Math.max(1, fit);
+    let shown = all.slice(0, fit);
+    const cur = all.findIndex((t) => t.getAttribute('aria-current') === 'page');
+    if (cur >= fit) shown = [...all.slice(0, fit - 1), all[cur]];
+    const folded = all.filter((t) => !shown.includes(t));
+    for (const t of folded) t.dataset.spFolded = '';
+    more.style.display = '';
+    more.firstChild.textContent = label(folded.length);
+    const items = folded.map((t) => {
+      const a = doc.createElement('a');
+      a.className = 'sp-menu-item';
+      a.href = t.getAttribute('href') || '#';
+      for (const n of t.childNodes) a.appendChild(n.cloneNode(true));
+      // The tab itself does the work (its link, or the plugin's own handler on it).
+      a.addEventListener('click', (e) => { e.preventDefault(); t.click(); });
+      return a;
+    });
+    menu.replaceChildren(...items);
+  };
+  const ro = new view.ResizeObserver(() => update());
+  ro.observe(nav);
+  update();
+  return {
+    update,
+    detach() { ro.disconnect(); menuCtl.detach(); menu.remove(); },
+  };
+}
+
+/**
+ * A switch: a <button class="sp-switch" role="switch" aria-checked="false"> with an aria-label (or
+ * an aria-labelledby on the row's title). A click or Space flips it; `onChange(checked)` is told.
+ * Returns { set(checked), get(), detach() }.
+ */
+export function attachSwitch(button, { onChange } = {}) {
+  button.setAttribute('role', 'switch');
+  if (button.tagName === 'BUTTON') button.type = 'button';
+  if (!button.hasAttribute('aria-checked')) button.setAttribute('aria-checked', 'false');
+  const get = () => button.getAttribute('aria-checked') === 'true';
+  const set = (on) => button.setAttribute('aria-checked', on ? 'true' : 'false');
+  const onClick = () => {
+    if (button.disabled) return;
+    set(!get());
+    if (onChange) onChange(get());
+    button.dispatchEvent(new button.ownerDocument.defaultView.CustomEvent('sp-change', { bubbles: true, detail: { checked: get() } }));
+  };
+  button.addEventListener('click', onClick);
+  return { set, get, detach: () => button.removeEventListener('click', onClick) };
+}
+
+/**
+ * A control on a configuration page that saves itself, as Twenty's settings do (no Save button):
+ * a text field `delay` ms after typing stops (500 by default; 400 on an entity page's name, as
+ * Twenty) and when it is left, a select or a switch at once. `save(value)` returns or resolves to
+ * nothing, or to { error: 'text' } (or throws) when the value is refused: the error is shown under
+ * the field (.sp-field-error, made when missing), the control is marked aria-invalid, and the value
+ * stays in it. `status` (an element with role="status", for screen readers) is told "Saving…",
+ * "Saved." or "Not saved.". Returns { flush(), detach() }.
+ */
+export function attachAutosave(control, { save, delay = 500, status, value: read } = {}) {
+  const doc = control.ownerDocument;
+  const view = doc.defaultView;
+  const isSwitch = control.getAttribute('role') === 'switch';
+  const isText = !isSwitch && (control.tagName === 'TEXTAREA' || (control.tagName === 'INPUT' && !['checkbox', 'radio', 'color', 'range'].includes(control.type)));
+  const field = control.closest('.sp-field, .sp-setting');
+  const valueOf = read || (() => (isSwitch ? control.getAttribute('aria-checked') === 'true' : control.type === 'checkbox' ? control.checked : control.value));
+  let errorEl = field && field.querySelector('.sp-field-error');
+  const showError = (text) => {
+    if (!field) return;
+    if (!errorEl) {
+      errorEl = doc.createElement('p');
+      errorEl.className = 'sp-field-error';
+      errorEl.id = `${control.id || 'sp-field'}-error`;
+      (field.querySelector('.sp-setting-text') || field).appendChild(errorEl);
+    }
+    errorEl.textContent = text || '';
+    errorEl.hidden = !text;
+    if (text) { control.setAttribute('aria-invalid', 'true'); control.setAttribute('aria-describedby', errorEl.id); }
+    else control.removeAttribute('aria-invalid');
+  };
+  const say = (text) => { if (status) status.textContent = text; };
+  let timer = 0;
+  let last = valueOf();
+  let pending = false;
+  const flush = async () => {
+    view.clearTimeout(timer);
+    if (!pending) return;
+    pending = false;
+    const value = valueOf();
+    if (value === last) return;
+    say('Saving…');
+    let outcome;
+    try { outcome = await save(value); } catch (err) { outcome = { error: (err && err.message) || 'Not saved.' }; }
+    if (outcome && outcome.error) { showError(String(outcome.error)); say('Not saved.'); return; }
+    last = value;
+    showError('');
+    say('Saved.');
+  };
+  const onInput = () => { pending = true; view.clearTimeout(timer); timer = view.setTimeout(flush, delay); };
+  const onNow = () => { pending = true; flush(); };
+  if (isText) {
+    control.addEventListener('input', onInput);
+    control.addEventListener('blur', flush);
+  } else if (isSwitch) control.addEventListener('sp-change', onNow);
+  else control.addEventListener('change', onNow);
+  return {
+    flush,
+    detach() {
+      view.clearTimeout(timer);
+      control.removeEventListener('input', onInput);
+      control.removeEventListener('blur', flush);
+      control.removeEventListener('sp-change', onNow);
+      control.removeEventListener('change', onNow);
+    },
+  };
+}
+
+/**
+ * A configuration list's search (rule 14): as the person types, the table's rows (.sp-table-row
+ * other than the head) whose text does not hold the words are hidden, and the table's
+ * .sp-table-empty line says `noMatch` ("No members match your search") when none is left, or
+ * `empty` ("No members") when the table has no rows at all. Returns { filter(text), detach() }.
+ */
+export function attachTableSearch(input, table, { empty = 'Nothing here', noMatch = 'Nothing matches your search' } = {}) {
+  const doc = table.ownerDocument;
+  let line = table.querySelector('.sp-table-empty');
+  if (!line) {
+    line = table.appendChild(doc.createElement('p'));
+    line.className = 'sp-table-empty';
+  }
+  const rows = () => [...table.querySelectorAll('.sp-table-row:not(.sp-table-head)')];
+  const filter = (text) => {
+    const words = String(text || '').toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    const all = rows();
+    for (const r of all) {
+      const hay = r.textContent.toLowerCase();
+      const ok = words.every((w) => hay.includes(w));
+      r.hidden = !ok;
+      if (ok) shown += 1;
+    }
+    line.textContent = all.length === 0 ? empty : noMatch;
+    line.hidden = shown > 0;
+  };
+  const onInput = () => filter(input.value);
+  input.addEventListener('input', onInput);
+  filter(input.value);
+  return { filter, detach: () => input.removeEventListener('input', onInput) };
 }

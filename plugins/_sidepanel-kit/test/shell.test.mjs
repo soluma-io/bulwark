@@ -1,10 +1,12 @@
-// The shell's test (kit 2.0): demo/shell.html in Chromium at the three frame widths the suite checks every UI at
+// The shell's test (kit 2.0, 2.1): demo/shell.html in Chromium at the three frame widths the suite checks every UI at
 // (a 1440 window leaves a plugin frame 1384 wide, 768 leaves 712, a phone 390), light and dark, under Soluma Sunrise
 // and Bulwark's default theme. It checks the measures (bars 48, items 28, list head 40, rows 52, text 13 px), the
 // entity head and its account menu, that the panel has no foot and no bar has a link out, the list (open, pick
-// several, the bulk bar), the sheet (opened by its icon, beside the page, the list lending width, Escape, the focus),
+// several, the bulk bar), the sheet (opened by its icon, beside the page, the list lending width, Escape, the focus;
+// 2.1: its head is an icon tile, the title and an X, no collapse button; its footer bar holds the main action with its
+// shortcut and a ⋮, head and foot the top bar's colour; Ctrl+Enter runs the action; the back arrow of a second view),
 // the drawer on a medium frame, and the phone (one bar with a hamburger, list then main view, the sheet filling the
-// frame). Screenshots go to test/out/.
+// frame), and loading as one quiet line with no skeleton (rule 12). Screenshots go to test/out/.
 //   docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -m 2g -v "$PWD:/kit" -w /kit/test \
 //     mcr.microsoft.com/playwright:v1.65.1-noble node shell.test.mjs
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -99,10 +101,45 @@ for (const theme of THEMES) for (const mode of ['light', 'dark']) {
     const sheetHead = await box(page, '.sp-sheet-head');
     const main = await box(page, '#main');
     const listAfter = (await box(page, '#list')).w;
-    const pressed = await page.evaluate(() => ({ pressed: document.querySelector('[data-demo="details"]').getAttribute('aria-pressed'), focus: document.activeElement.dataset.demo, over: document.querySelector('#root').dataset.spOver, x: !!document.querySelector('.sp-sheet-head [aria-label="Close"], .sp-sheet-head [data-demo="x"]') }));
+    const pressed = await page.evaluate(() => ({ pressed: document.querySelector('[data-demo="details"]').getAttribute('aria-pressed'), focus: document.activeElement.dataset.demo, over: document.querySelector('#root').dataset.spOver }));
     check(`${combo} wide: the sheet is closed until its icon is pressed; then 400 px beside the page, its head 48 px on the bars' line, the page's ground`, closed.display === 'none' && sheet.display === 'flex' && sheet.w === 400 && sheet.position !== 'absolute' && sheetHead.h === 48 && sheetHead.y === 0 && sheet.bg === (await box(page, '#main')).bg, { closed: closed.display, sheet, sheetHead });
     check(`${combo} wide: the list lends width so the main view keeps 400 px (384 before)`, listBefore === 384 && main.w >= 400 && listAfter < 384 && listAfter >= 240, { listBefore, listAfter, main: main.w });
-    check(`${combo} wide: its icon shows pressed, the focus is on the collapse button, and it does not lie over the page`, pressed.pressed === 'true' && pressed.focus === 'sheet-close' && pressed.over === undefined, pressed);
+    check(`${combo} wide: its icon shows pressed, the focus is on the X, and it does not lie over the page`, pressed.pressed === 'true' && pressed.focus === 'sheet-close' && pressed.over === undefined, pressed);
+    // Rule 11: the head is the entity's icon on a small tile (not a button), the title, and an X at its end. No collapse button.
+    const sh = await page.evaluate(() => {
+      const h = document.querySelector('.sp-sheet-head');
+      const shown = [...h.children].filter((c) => getComputedStyle(c).display !== 'none');
+      const icon = h.querySelector('.sp-sheet-icon');
+      const x = h.querySelector('[data-sp-sheet-close]');
+      const r = icon.getBoundingClientRect();
+      return { order: shown.map((c) => c.dataset.demo || c.className), iconTag: icon.tagName, iconRole: icon.getAttribute('role'), iconW: r.width, iconH: r.height, iconBg: getComputedStyle(icon).backgroundColor, panelBg: getComputedStyle(document.querySelector('.sp-panel')).backgroundColor, xLast: shown[shown.length - 1] === x, xPaths: [...x.querySelectorAll('path')].map((p) => p.getAttribute('d')).join(' '), collapse: h.querySelectorAll('[aria-label*="ollapse"], [aria-label="Close side panel"]').length, titleWeight: getComputedStyle(h.querySelector('.sp-sheet-title')).fontWeight };
+    });
+    check(`${combo} wide: the sheet's head: icon tile (24 px, the panel's surface, not a button), title, X last; no collapse button; the back arrow hidden outside a second view`, sh.order.join() === 'sheet-icon,sp-sheet-title,sheet-close' && sh.iconTag === 'SPAN' && sh.iconRole === null && sh.iconW === 24 && sh.iconH === 24 && sh.iconBg === sh.panelBg && sh.xLast && sh.xPaths === 'M18 6l-12 12 M6 6l12 12' && sh.collapse === 0 && sh.titleWeight === '600', sh);
+    // Rules 3 and 10: the footer bar, 48 px, a line above, right-aligned: ⋮ then the main action with its shortcut; head and foot the top bar's colour.
+    const foot = await page.evaluate(() => {
+      const f = document.querySelector('.sp-sheet-foot'); const r = f.getBoundingClientRect(); const cs = getComputedStyle(f);
+      const sheet = document.querySelector('#sheet').getBoundingClientRect();
+      const kids = [...f.children]; const primary = f.querySelector('[data-sp-sheet-primary]'); const more = f.querySelector('[data-sp-sheet-more]');
+      const p = primary.getBoundingClientRect();
+      return { h: r.height, bottom: r.bottom, sheetBottom: sheet.bottom, line: cs.borderTopWidth, lineColor: cs.borderTopColor, justify: cs.justifyContent, order: kids.map((k) => k.hasAttribute('data-sp-sheet-primary') ? 'primary' : k.hasAttribute('data-sp-sheet-more') ? 'more' : k.className), primaryRight: Math.round(sheet.right - p.right), kbd: primary.querySelector('.sp-kbd')?.textContent, keys: primary.getAttribute('aria-keyshortcuts'), label: primary.firstChild.textContent, moreLabel: more.getAttribute('aria-label'), footBg: cs.backgroundColor, headBg: getComputedStyle(document.querySelector('.sp-sheet-head')).backgroundColor, topBg: getComputedStyle(document.querySelector('.sp-top')).backgroundColor, inBody: document.querySelectorAll('.sp-sheet-body .sp-btn:not([data-demo])').length };
+    });
+    check(`${combo} wide: the sheet's footer bar: 48 px at the sheet's foot, a line above, right-aligned, the ⋮ then the main action with its shortcut; no action under the content`, foot.h === 48 && foot.bottom === foot.sheetBottom && foot.line === '1px' && /end$/.test(foot.justify) && foot.order.join() === 'more,primary' && foot.primaryRight === 8 && /^(Ctrl ⏎|⌘⏎)$/.test(foot.kbd) && foot.keys === 'Control+Enter' && foot.label === 'Save' && foot.inBody === 0, foot);
+    check(`${combo} wide: the sheet's head and footer take the top bar's colour, no tint`, foot.footBg === foot.topBg && foot.headBg === foot.topBg, foot);
+    await page.click('[data-sp-sheet-more]');
+    await still(page);
+    const more = await page.evaluate(() => { const m = document.querySelector('.sp-menu[id$="-more"]'); const r = m.getBoundingClientRect(); return { shown: !m.hidden && r.height > 0, items: [...m.querySelectorAll('.sp-menu-item')].map((i) => i.textContent), danger: getComputedStyle(m.querySelector('.sp-menu-item--danger')).color, inFrame: r.top >= 0 && r.bottom <= innerHeight, aboveFoot: r.bottom <= document.querySelector('[data-sp-sheet-more]').getBoundingClientRect().top }; });
+    await page.screenshot({ path: path.join(out, `shell-${theme}-${mode}-1440-sheet-menu.png`) });
+    await page.click('.sp-menu[id$="-more"] .sp-menu-item');
+    check(`${combo} wide: the ⋮ opens its menu over the footer, inside the frame, the destructive entry in its colour; an entry runs`, more.shown && more.items.join() === 'Duplicate,Delete' && more.inFrame && more.aboveFoot && (await page.evaluate(() => window.demoRuns.join())) === 'duplicate', more);
+    await page.focus('#sheet-body input');
+    await page.keyboard.press('Control+Enter');
+    check(`${combo} wide: Ctrl+Enter in the sheet runs its main action`, (await page.evaluate(() => window.demoRuns.join())) === 'duplicate,save');
+    await page.click('[data-demo="second-view"]');
+    const second = await page.evaluate(() => ({ back: getComputedStyle(document.querySelector('[data-demo="sheet-back"]')).display, first: [...document.querySelector('.sp-sheet-head').children].find((c) => getComputedStyle(c).display !== 'none').dataset.demo, title: document.querySelector('#sheet-title').textContent, primary: document.querySelector('[data-sp-sheet-primary]').firstChild.textContent, more: document.querySelectorAll('[data-sp-sheet-more]').length }));
+    await page.screenshot({ path: path.join(out, `shell-${theme}-${mode}-1440-second-view.png`) });
+    await page.click('[data-demo="sheet-back"]');
+    const backed = await page.evaluate(() => ({ back: getComputedStyle(document.querySelector('[data-demo="sheet-back"]')).display, title: document.querySelector('#sheet-title').textContent, primary: document.querySelector('[data-sp-sheet-primary]').firstChild.textContent }));
+    check(`${combo} wide: a second view puts the back arrow first and its own action in the footer; back returns`, second.back !== 'none' && second.first === 'sheet-back' && second.title === 'Second view' && second.primary === 'Confirm' && second.more === 0 && backed.back === 'none' && backed.title === 'Details' && backed.primary === 'Save', { second, backed });
     await page.screenshot({ path: path.join(out, `shell-${theme}-${mode}-1440.png`) });
     await page.focus('.sp-handle--sheet');
     await page.keyboard.press('ArrowLeft');
@@ -151,6 +188,8 @@ for (const theme of THEMES) for (const mode of ['light', 'dark']) {
     await still(page);
     const s = await box(page, '#sheet');
     check(`${combo} phone: the sheet fills the frame`, s.display === 'flex' && s.w === 390 && s.x === 0 && s.y === 0 && s.h === 724, s);
+    const pf = await page.evaluate(() => { const f = document.querySelector('.sp-sheet-foot').getBoundingClientRect(); const p = document.querySelector('[data-sp-sheet-primary]').getBoundingClientRect(); const x = document.querySelector('[data-demo="sheet-close"]').getBoundingClientRect(); return { bottom: f.bottom, h: f.height, primaryH: p.height, xW: x.width }; });
+    check(`${combo} phone: the footer bar sits at the foot of the frame; its action and the X are touch-sized (44)`, pf.bottom === 724 && pf.h === 52 && pf.primaryH === 44 && pf.xW === 44, pf);
     await page.screenshot({ path: path.join(out, `shell-${theme}-${mode}-390-sheet.png`) });
     await page.tap('[data-demo="sheet-close"]');
     await page.tap('[data-demo="back"]');
@@ -170,12 +209,19 @@ for (const theme of THEMES) for (const mode of ['light', 'dark']) {
   // == The list's other states ==
   for (const state of ['loading', 'empty', 'error']) {
     const { ctx, page } = await open(1384, 600, `${q}&state=${state}`);
-    const sel = { loading: '.sp-list .sp-skeleton', empty: '[data-demo="empty"]', error: '[data-demo="list-error"]' }[state];
+    const sel = { loading: '[data-demo="loading"]', empty: '[data-demo="empty"]', error: '[data-demo="list-error"]' }[state];
     check(`${combo} list ${state}: drawn, with the list's head still there`, await page.locator(sel).first().isVisible() && (await box(page, '.sp-list-head')).h === 40);
+    if (state === 'loading') {
+      const l = await page.evaluate(() => { const n = document.querySelector('[data-demo="loading"]'); return { text: n.textContent, lines: n.parentElement.children.length, color: getComputedStyle(n).color, quiet: getComputedStyle(document.querySelector('.sp-list-count')).color, skeletons: document.querySelectorAll('.sp-skeleton').length, anim: [...document.querySelectorAll('.sp-list *')].filter((e) => getComputedStyle(e).animationName !== 'none').length }; });
+      check(`${combo} list loading: one quiet line ("Loading…"), no skeleton, nothing pulses (rule 12)`, l.text === 'Loading…' && l.lines === 1 && l.color === l.quiet && l.skeletons === 0 && l.anim === 0, l);
+    }
     await page.locator('#list').screenshot({ path: path.join(out, `shell-${theme}-${mode}-list-${state}.png`) });
     await ctx.close();
   }
 }
+
+// Rule 12: the kit carries no skeleton part.
+check('css and js: no skeleton or pulse in the kit (rule 12)', !/skeleton|sp-pulse/.test(fs.readFileSync(path.join(kit, 'sidepanel.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')) && !/sp-skeleton/.test(fs.readFileSync(path.join(kit, 'sidepanel.js'), 'utf8')));
 
 await browser.close();
 server.close();
