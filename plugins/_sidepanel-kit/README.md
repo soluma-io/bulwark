@@ -3,7 +3,7 @@
 What a Soluma plugin for [Bulwark Webmail](https://bulwarkmail.org) draws its own side panel with, so that the
 panel reads as one of Bulwark's in any theme: the Mail sidebar's section headings that fold, its row states and
 its resize handle, with Contacts' "+" menu in the header. Plain CSS and one small JavaScript module, no dependency,
-no build step. Version 2.0.2 (`CHANGELOG.md`), written
+no build step. Version 2.1.0 (`CHANGELOG.md`), written
 against Bulwark 1.22.1. Not made by or affiliated with Bulwark.
 
 A plugin's interface runs in a sandboxed frame. Bulwark's classes and a theme's component rules (its skin) stop at
@@ -179,7 +179,7 @@ A plugin drawn with React keeps its own state and uses the parts: `shellStore`, 
 |---|---|---|
 | Panel | `sp-panel`, `sp-head` with `sp-head-mark`, `sp-entity`, `sp-entity-name`, `sp-account`; `sp-search`; sections, items and parent items as before | 256 px (180 to 400); head 48; items 28 |
 | Top bar | `sp-top`, `sp-top-title` or `sp-crumbs`, `sp-top-actions`, `sp-top-button`, `sp-btn--xs` | 48 px; buttons 24 |
-| Secondary panel | `sp-list`, `sp-list-head`, `sp-list-bulk`, `sp-list-count`, `sp-list-scroll`, `sp-list-group`, `sp-chips`, `sp-chip`, `sp-row` (`sp-row--one`), `sp-row-lead`, `sp-row-text`, `sp-row-line`, `sp-row-title`, `sp-row-meta`, `sp-row-sub`, `sp-row-actions`, `sp-row-dot`, `sp-check`, `sp-list-empty`, `sp-skeleton` | 384 px (240 to 600); head 40; rows 52 or 32 |
+| Secondary panel | `sp-list`, `sp-list-head`, `sp-list-bulk`, `sp-list-count`, `sp-list-scroll`, `sp-list-group`, `sp-chips`, `sp-chip`, `sp-row` (`sp-row--one`), `sp-row-lead`, `sp-row-text`, `sp-row-line`, `sp-row-title`, `sp-row-meta`, `sp-row-sub`, `sp-row-actions`, `sp-row-dot`, `sp-check`, `sp-list-empty`, `sp-loading` | 384 px (240 to 600); head 40; rows 52 or 32 |
 | Main view | `sp-main`, `sp-main--read` (a column up to 46rem) or `sp-main--full` (edge to edge, a framed app) | the rest; keeps 400 px |
 | Sheet | `sp-sheet`, `sp-sheet-head`, `sp-sheet-title`, `sp-sheet-body`, `sp-sheet-label`, `sp-sheet-foot`, `sp-handle--sheet` | 400 px (320 to 600); head 48 |
 | Phone | `sp-phonebar`, `sp-phonebar-title`, `data-sp-menu-button`, `data-sp-back` | 44 px |

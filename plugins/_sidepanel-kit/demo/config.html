@@ -1,0 +1,233 @@
+<!doctype html>
+<!-- Shell kit demo (soluma-io/bulwark, plugins/_sidepanel-kit). SPDX-License-Identifier: AGPL-3.0-only
+     Configuration pages with the kit 2.1 (rules 13 and 14 of soluma-io/design-kit shell/SPEC.md; boards in
+     designs/config-page): the top bar with the path left, the title centred and the actions right; centred icon tabs
+     that fold into "+N More"; one centred column of sections that save by themselves; the switch list; Danger zone;
+     a configuration list (search, Filter, quick filters, a plain table whose rows open the item's page) and an
+     entity page. Serve the kit folder:
+       python3 -m http.server 19180 --bind 127.0.0.1 --directory plugins/_sidepanel-kit
+     and open demo/config.html. Query: ?theme=soluma-sunrise&mode=dark&page=settings|list|entity&tab=… -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shell kit, configuration</title>
+<link rel="stylesheet" href="../sidepanel.css">
+<style>
+  html, body { height: 100%; }
+  body { margin: 0; padding: 0; }
+  .demo-hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="sp-root sp-shell" id="root">
+  <aside class="sp-panel" aria-label="Soluma Tool">
+    <div class="sp-head">
+      <span class="sp-head-mark"><svg data-sp-sunrise viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6 -6l4 4l8 -8"/><path d="M14 7l7 0l0 7"/></svg></span>
+      <span class="sp-entity">
+        <span class="sp-entity-name">Soluma Tool</span>
+        <button type="button" class="sp-account" data-sp-menu="account-menu" aria-label="Account and app menu"><span>person@example.org</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg></button>
+      </span>
+      <div class="sp-menu" id="account-menu" aria-label="Account and app">
+        <div class="sp-menu-label">person@example.org</div>
+        <button type="button" class="sp-menu-item">Open in the full app</button>
+        <div class="sp-menu-separator"></div>
+        <button type="button" class="sp-menu-item">Disconnect</button>
+      </div>
+    </div>
+    <div class="sp-scroll">
+      <div class="sp-section" data-sp-section="admin">
+        <div class="sp-section-head sp-first"><button type="button" class="sp-section-toggle"><span class="sp-section-title">Administration</span></button></div>
+        <div class="sp-section-body">
+          <a class="sp-item" href="?page=list" data-demo="nav-members"><span class="sp-item-label">Members</span></a>
+          <a class="sp-item" href="?page=settings" data-demo="nav-settings"><span class="sp-item-label">Settings</span></a>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="sp-handle"></div>
+  <div class="sp-page">
+    <header class="sp-config-top" data-demo="top">
+      <div class="sp-config-start">
+        <button type="button" class="sp-top-button" data-sp-menu-button aria-label="Menu" data-demo="hamburger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l16 0"/><path d="M4 12l16 0"/><path d="M4 18l16 0"/></svg></button>
+        <a class="sp-top-button sp-config-back" id="back" href="#" data-demo="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6l6 6"/></svg></a>
+        <nav class="sp-path" aria-label="Path" id="path" data-demo="path"></nav>
+      </div>
+      <h1 class="sp-config-title" id="title" data-demo="title"></h1>
+      <div class="sp-config-actions" id="actions"></div>
+    </header>
+    <nav class="sp-tabs" id="tabs" aria-label="Parts" data-demo="tabs"><div class="sp-tabs-row" id="tabs-row"></div></nav>
+    <div class="sp-config-scroll">
+      <form class="sp-config-column" id="column" data-demo="column" novalidate>
+        <p role="status" id="status" class="demo-hidden"></p>
+      </form>
+    </div>
+  </div>
+</div>
+<script type="module">
+import { mountShell, attachAutosave, attachTableSearch } from '../sidepanel.js';
+
+function snapshotCss(s) {
+  const decl = Object.entries(s.vars).map(([k, v]) => `  ${k}: ${v};`).join('\n');
+  return [':root {', decl, `  color-scheme: ${s.dark ? 'dark' : 'light'};`, ...(s.vars['--font-size-base'] ? ['  font-size: var(--font-size-base);'] : []), '}',
+    'html, body {', `  font-family: ${s.fontFamily};`, '  color: var(--color-foreground, inherit);', '  background: transparent;', '}'].join('\n');
+}
+const params = new URLSearchParams(location.search);
+const { themes } = await (await fetch('./themes.json')).json();
+const ids = [...new Set(Object.keys(themes).map((k) => k.split(':')[0]))];
+const theme = ids.includes(params.get('theme')) ? params.get('theme') : ids[0];
+const snap = themes[`${theme}:${params.get('mode') === 'dark' ? 'dark' : 'light'}`];
+document.head.appendChild(Object.assign(document.createElement('style'), { id: '__plugin_host_theme', textContent: snapshotCss(snap) }));
+document.documentElement.classList.toggle('dark', snap.dark);
+
+const $ = (id) => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const icon = (...paths) => { const s = document.createElementNS(NS, 'svg'); for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v); for (const d of paths) { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); s.append(p); } return s; };
+const el = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; for (const k of kids) n.append(k); return n; };
+const href = (over) => { const q = new URLSearchParams(params); for (const [k, v] of Object.entries(over)) { if (v === null) q.delete(k); else q.set(k, v); } return `?${q}`; };
+const I = {
+  user: ['M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0', 'M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2'],
+  world: ['M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0', 'M3.6 9h16.8', 'M3.6 15h16.8', 'M11.5 3a17 17 0 0 0 0 18', 'M12.5 3a17 17 0 0 1 0 18'],
+  moon: ['M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z'],
+  calendar: ['M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12z', 'M16 3v4', 'M8 3v4', 'M4 11h16'],
+  bell: ['M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6', 'M9 17v1a3 3 0 0 0 6 0v-1'],
+  lock: ['M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6z', 'M8 11v-4a4 4 0 1 1 8 0v4'],
+  link: ['M9 15l6 -6', 'M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464', 'M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463'],
+  users: ['M9 7m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0', 'M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2', 'M16 3.13a4 4 0 0 1 0 7.75', 'M21 21v-2a4 4 0 0 0 -3 -3.85'],
+  mail: ['M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10z', 'M3 7l9 6l9 -6'],
+  shield: ['M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3'],
+  upload: ['M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2', 'M7 9l5 -5l5 5', 'M12 4l0 12'],
+  trash: ['M4 7l16 0', 'M10 11l0 6', 'M14 11l0 6', 'M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12', 'M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3'],
+  search: ['M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0', 'M21 21l-6 -6'],
+  filter: ['M4 6h16', 'M7 12h10', 'M10 18h4'],
+  plus: ['M12 5l0 14', 'M5 12l14 0'],
+  chevron: ['M9 6l6 6l-6 6'],
+};
+
+const page = ['settings', 'list', 'entity'].includes(params.get('page')) ? params.get('page') : 'settings';
+const PAGES = {
+  settings: { path: [['Account', '?page=settings'], ['Settings']], title: 'Settings', tabs: [['profile', 'Profile', I.user], ['region', 'Region & time', I.world], ['appearance', 'Appearance', I.moon], ['booking', 'Booking', I.calendar], ['notifications', 'Notifications', I.bell], ['security', 'Security', I.lock], ['calendars', 'Connected calendars', I.link]] },
+  list: { path: [['Workspace', '?page=settings'], ['Members']], title: 'Members', tabs: [['team', 'Team', I.users], ['invite', 'Invite', I.mail], ['roles', 'Roles', I.shield]], action: true },
+  entity: { path: [['Workspace', '?page=settings'], ['Members', '?page=list'], ['Maya Okafor']], title: 'Maya Okafor', tabs: [['infos', 'Infos', I.user], ['permissions', 'Permissions', I.shield]] },
+}[page];
+const tab = PAGES.tabs.some(([k]) => k === params.get('tab')) ? params.get('tab') : PAGES.tabs[0][0];
+document.querySelector(`[data-demo="nav-${page === 'settings' ? 'settings' : 'members'}"]`).setAttribute('aria-current', 'page');
+
+// The top bar: the path (earlier crumbs link up), the title centred (cut, with a tooltip), the actions.
+PAGES.path.forEach(([label, to], i) => {
+  if (i) { const sep = el('span', '', '/'); sep.setAttribute('aria-hidden', 'true'); $('path').append(sep); }
+  const last = i === PAGES.path.length - 1;
+  const n = last ? el('span', '', label) : to ? el('a', '', label) : el('span', '', label);
+  if (last) n.setAttribute('aria-current', 'page'); else if (to) n.href = to;
+  $('path').append(n);
+});
+const parent = PAGES.path[PAGES.path.length - 2];
+$('back').href = parent[1]; $('back').setAttribute('aria-label', `Back to ${parent[0]}`); $('back').title = `Back to ${parent[0]}`;
+$('title').textContent = PAGES.title; $('title').title = PAGES.title;
+if (PAGES.action) { const b = el('button', 'sp-btn sp-btn--xs', icon(...I.plus), 'Invite'); b.type = 'button'; b.dataset.demo = 'top-action'; $('actions').append(b); }
+// The tabs: links, each its own address.
+for (const [k, label, paths] of PAGES.tabs) {
+  const a = el('a', 'sp-tab', icon(...paths), label);
+  a.href = href({ tab: k === PAGES.tabs[0][0] ? null : k }); a.dataset.tab = k;
+  if (k === tab) a.setAttribute('aria-current', 'page');
+  $('tabs-row').append(a);
+}
+
+// The column's sections.
+const col = $('column');
+const section = (heading, desc, ...controls) => {
+  const s = el('section', 'sp-config-section');
+  const head = el('div', 'sp-config-section-head', el('h2', 'sp-config-heading', heading));
+  if (desc) head.append(el('p', 'sp-config-desc', desc));
+  s.append(head, ...controls); col.append(s); return s;
+};
+const field = (id, label, value, { readOnly, hint } = {}) => {
+  const f = el('div', 'sp-field');
+  const l = el('label', 'sp-field-label', label); l.htmlFor = id;
+  const i = el('input', 'sp-input'); i.id = id; i.name = id; i.value = value; if (readOnly) i.readOnly = true;
+  f.append(l, i); if (hint) f.append(el('p', 'sp-field-hint', hint));
+  return f;
+};
+const setting = (id, title, desc, on) => {
+  const row = el('div', 'sp-setting');
+  const text = el('div', 'sp-setting-text', el('span', 'sp-setting-title', title), el('span', 'sp-setting-desc', desc));
+  text.firstChild.id = `${id}-title`;
+  const sw = el('button', 'sp-switch'); sw.type = 'button'; sw.id = id; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', on ? 'true' : 'false'); sw.setAttribute('aria-labelledby', `${id}-title`);
+  row.append(text, sw); return row;
+};
+// A stand-in for the plugin's save: "taken" is refused, as a username can be.
+window.demoSaved = [];
+const save = (name) => async (value) => { await new Promise((r) => setTimeout(r, 30)); if (value === 'taken') return { error: 'This name is taken.' }; window.demoSaved.push([name, value]); return undefined; };
+const picture = () => {
+  const up = el('button', 'sp-btn sp-btn--outline sp-btn--sm', icon(...I.upload), 'Upload'); up.type = 'button';
+  const rm = el('button', 'sp-btn sp-btn--outline sp-btn--sm', icon(...I.trash), 'Remove'); rm.type = 'button';
+  return el('div', 'sp-picture', el('div', 'sp-picture-preview', 'MO'), el('div', 'sp-picture-actions', el('div', '', up, rm), el('p', 'sp-field-hint', 'A square picture, at most 10 MB.')));
+};
+
+if (page === 'settings') {
+  if (tab === 'profile') {
+    section('Picture', 'Shown on your booking page and in emails.', picture());
+    section('Name', 'How people see you when they book.', field('name', 'Name', 'Maya Okafor'));
+    section('Email', 'From your Soluma sign-in; change it there.', field('email', 'Email', 'maya@example.org', { readOnly: true }));
+    const list = el('div', 'sp-settings', setting('group', 'Allow group bookings with you', 'Others can add you as a host of their group event types.', true), setting('notify', 'Email me about new bookings', 'A second row in the same group.', false));
+    list.dataset.demo = 'settings';
+    section('Group bookings', 'Whether others can add you to a booking with several hosts.', list);
+    const del = el('button', 'sp-btn sp-btn--danger sp-btn--sm', icon(...I.trash), 'Delete account'); del.type = 'button'; del.dataset.demo = 'danger';
+    section('Danger zone', 'Delete your account, its event types and bookings. You type your email to confirm.', el('div', '', del)).dataset.demo = 'danger-zone';
+  } else {
+    section(PAGES.tabs.find(([k]) => k === tab)[1], 'This tab holds its own sections.', field('other', 'A setting', 'A value'));
+  }
+} else if (page === 'list') {
+  if (tab === 'team') {
+    const search = el('label', 'sp-search', icon(...I.search)); const q = el('input'); q.type = 'search'; q.placeholder = 'Search a team member...'; q.setAttribute('aria-label', 'Search a team member'); q.dataset.demo = 'search'; search.append(q);
+    const filter = el('button', 'sp-btn sp-btn--outline sp-btn--sm', icon(...I.filter), 'Filter'); filter.type = 'button';
+    const chips = el('nav', 'sp-filter-chips'); chips.setAttribute('aria-label', 'Quick filters');
+    [['All', 6, true], ['Administrators', 1], ['Disabled', 0]].forEach(([l, n, on]) => { const c = el('a', 'sp-filter-chip', l, el('span', '', String(n))); c.href = '#'; if (on) c.setAttribute('aria-current', 'true'); chips.append(c); });
+    const table = el('div', 'sp-table'); table.setAttribute('role', 'table'); table.setAttribute('aria-label', 'Members'); table.dataset.demo = 'table';
+    table.style.setProperty('--sp-table-cols', '150px minmax(0, 1fr) 40px'); table.style.setProperty('--sp-table-cols-phone', '100px minmax(0, 1fr) 32px');
+    const head = el('div', 'sp-table-row sp-table-head'); head.setAttribute('role', 'row');
+    for (const h of ['Name', 'Email', '']) { const c = el('span', 'sp-table-cell', h); c.setAttribute('role', 'columnheader'); head.append(c); }
+    table.append(head);
+    [['Person Example', 'person@example.org', true], ['Maya Okafor', 'maya@example.org'], ['Dana Ortiz', 'dana@example.com'], ['Luis Vega', 'luis@example.com'], ['Ana Ruiz', 'ana@example.com'], ['Samantha Leigh-Whitfield Okonkwo', 'sam@example.com']].forEach(([n, m, me], i) => {
+      const row = el('div', 'sp-table-row'); row.setAttribute('role', 'row'); row.dataset.demo = `row-${i}`;
+      const name = el('span', 'sp-table-cell', n); name.title = n; name.setAttribute('role', 'cell');
+      const mail = el('span', 'sp-table-cell sp-table-quiet', m); mail.title = m; mail.setAttribute('role', 'cell');
+      const end = el('span', 'sp-table-end'); end.setAttribute('role', 'cell');
+      // Your own row is not a link.
+      if (!me) { const a = el('a', 'sp-table-link', icon(...I.chevron)); a.href = '?page=entity'; a.setAttribute('aria-label', `Open ${n}`); end.append(a); }
+      row.append(name, mail, end); table.append(row);
+    });
+    const s = section('Members', 'Everyone in this workspace. A row opens the member\'s page.', el('div', 'sp-config-search', search, filter), chips, table);
+    s.style.gap = '0.75rem';
+    attachTableSearch(q, table, { empty: 'No members', noMatch: 'No members match your search' });
+  } else {
+    section(PAGES.tabs.find(([k]) => k === tab)[1], 'This tab holds its own sections.');
+  }
+} else {
+  if (tab === 'infos') {
+    section('Picture', 'The member\'s picture.', picture());
+    const row = el('div', 'sp-field-row', field('first', 'First name', 'Maya'), field('last', 'Last name', 'Okafor')); row.dataset.demo = 'field-row';
+    section('Name', 'The member\'s name, as others see it.', row);
+    section('Email', 'The address they sign in with.', field('mail', 'Email', 'maya@example.org', { readOnly: true }));
+    section('Two-factor authentication', 'An authenticator app for their sign-in.', el('div', 'sp-settings', setting('tfa', 'Two-factor sign-in', 'Not set up yet.', false)));
+    const reset = el('button', 'sp-btn sp-btn--outline sp-btn--sm', 'Reset password'); reset.type = 'button';
+    const del = el('button', 'sp-btn sp-btn--danger sp-btn--sm', icon(...I.trash), 'Delete account'); del.type = 'button';
+    section('Account', 'Each asks to confirm.', el('div', 'sp-config-actions-row', reset, del));
+  } else {
+    section('Permissions', 'What this member can do.');
+  }
+}
+
+const api = { storage: {
+  get: async (key) => { try { return JSON.parse(localStorage.getItem('config-demo:' + key)); } catch { return null; } },
+  set: async (key, value) => { localStorage.setItem('config-demo:' + key, JSON.stringify(value)); },
+} };
+const shell = await mountShell($('root'), { api, name: 'config-demo' });
+// Saving as Twenty does: no Save button; text half a second after typing stops (400 ms on an entity's name), a switch at once.
+for (const input of col.querySelectorAll('input.sp-input:not([readonly])')) attachAutosave(input, { save: save(input.name), delay: page === 'entity' ? 400 : 500, status: $('status') });
+for (const sw of col.querySelectorAll('.sp-switch')) attachAutosave(sw, { save: save(sw.id), status: $('status') });
+window.spShell = shell;
+document.documentElement.dataset.ready = '1';
+</script>
+</body>
+</html>
