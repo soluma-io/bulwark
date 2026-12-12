@@ -1,5 +1,73 @@
 # Changelog
 
+## 1.12.7 (2026-12-12)
+
+- Every count on an app's icon in the rail and the phone's tab bar now looks like Mail's: the Sunrise's middle step
+  (Coral to Amber) with a Graphite numeral in Mono, and the same dot under the "dot" style. A plugin's page (its count
+  from `api.ui.setPageBadge`, e.g. Teams, Sign, Meet) and an administrator's sidebar app carry the webmail's same badge,
+  but the theme's rule reached only the built-in apps' entries, so theirs stayed the webmail's plain red. The badge's
+  size and place were already the same; the person's unread count setting (count, dot, hidden) still decides whether
+  and how it shows. A sidebar app's "!" or "?" (no count to give) keeps the webmail's colours. A sidebar app's count in
+  the Mountain View layout's app menu takes the same look.
+
+## 1.12.6 (2026-12-09)
+
+- For a public release: `manifest.json` names its licence (`AGPL-3.0-only`; the extension directory shows MIT for a
+  theme that names none), `skin.css` gives the Tabler Icons notice (MIT) beside the panel marks drawn from them, and
+  the comments and this changelog cite public Bulwark pull requests instead of a private build. No rule changed.
+
+## 1.12.5 (2026-12-09)
+
+- A switch that is turned off, or that cannot be changed, shows its track and its knob again. On Settings > Add-ons a
+  plugin the administrator made Required has a locked switch, and it drew as an empty pale pill: the theme's rule for a
+  disabled primary button also matched the switch (its track is `bg-primary` when on) and gave it the disabled button's
+  pale fill, and the webmail then faded the whole switch to half (`opacity-50`), knob and edge too. The switch is no
+  longer a primary button to the theme, and a disabled switch is dimmed by its colours instead of by fading: on, a
+  Neutral track with a field-coloured knob; off, the sunken field with its edge and a dimmer knob. Every state (off, on,
+  disabled off, disabled on, hover, keyboard focus) keeps an edge and a knob of at least 3 : 1 against what is behind
+  it, light and dark, on the page, a card, a dialog and the Settings sidebar. The off switch's edge is one step stronger: in
+  light Neutral 56 (Neutral 66 was 2.7 : 1 on the Ivory Settings sidebar), in dark Neutral 66 (Neutral 56 was 2.6 : 1
+  on a dialog).
+- A switch on a setting the organisation locked is drawn the same way. Bulwark does not disable it: it makes the row's
+  controls inert and fades them to 60 %, which took the off switch's edge to 2.3 : 1; the theme lifts that fade where
+  the control is a switch and gives it the disabled colours.
+- The same holds wherever the webmail draws its switch: every Settings page, a plugin's settings, the sidebar apps form.
+
+Why: reported 2026-12-09: "on webmail Settings > Plugins, disabled toggles draw as empty pale pills with no knob
+or outline".
+
+## 1.12.4 (2026-12-08)
+
+- The phone's bottom bar never shows a button cut at its start edge. When the bar brought the current page's button into
+  view (bulwarkmail/webmail PR #2057, Bulwark's "nearest" scroll) it moved the row by whatever put that button at the end, and
+  the first button on screen, badge and all, was cut (at 390 px with six plugins: 16 of its 52 px showing, on CRM,
+  Teams, Meet and Sales). The row now rests only where a button starts at its start edge (`scroll-snap-type: x
+  mandatory`, each button `scroll-snap-align: start`), by a finger too. Bulwark's own peek stays: it sizes the buttons
+  of a row that scrolls so that whole buttons and half the next one show, half a button at the end saying there is
+  more. The room after the last button is half a button (at least 10 px, as before), so the far end of the row is a
+  button start too: there the last button is whole and clear of the 10 px fade, with half a button of room after it.
+
+Why: reported 2026-12-08: "the LEFTMOST tab is cut in half at x=0, and so is its unread badge".
+
+## 1.12.3 (2026-12-08)
+
+- A heading that is meant to stay on one line stays on one line: the phone bar's title over a plugin page ("Open
+  opportunities" at 390 px) is one line cut with an ellipsis again, before the page's action and the ⋮, instead of
+  two lines (four for a 40-character title). Headings are balanced with `text-wrap-style: balance`, which only says how
+  a heading that wraps breaks; the `text-wrap: balance` shorthand also turned wrapping back on and overrode Bulwark's
+  `truncate` (white-space: nowrap) on every h1-h4. Seen over a plugin page's phone bar.
+
+Why: reported 2026-12-08: "the webmail's phone bar title ... wraps to two lines instead of staying on one line
+and truncating with an ellipsis".
+
+## 1.12.2 (2026-12-07)
+
+- The phone's bottom bar: the row ends 10 px past its last button and scrolls a button 10 px clear of its end, so the
+  10 px fade at the end never lies over the last button, nor over the current one when the webmail brings it into
+  view (bulwarkmail/webmail PR #2057 fixes the cut-off itself).
+
+Why: 2026-12-07: "the webmail's bottom rail at 390 cuts off its last items".
+
 ## 1.12.1 (2026-12-04)
 
 - A row with a menu of its own (an address book, a group, a category) is as high as every other row,
@@ -13,7 +81,7 @@
 - On touch the button is always drawn at the row's end and the counts of that pane stand one button's
   width in, in one column.
 
-Why: Cameron, 2026-12-04: "the thickness and the order of the number and menu is off".
+Why: 2026-12-04: "the thickness and the order of the number and menu is off".
 
 ## 1.12.0 (2026-12-04)
 
@@ -31,7 +99,7 @@ Why: Cameron, 2026-12-04: "the thickness and the order of the number and menu is
   the account the same way.
 - Section names follow: 0.85 of the item text as before, now 11 px, still medium weight.
 
-Why: Cameron, 2026-12-04, the unified design (plugin shell spec, section 5): "Go all-13."
+Why: 2026-12-04, the unified design: "Go all-13."
 
 ## 1.11.1 (2026-12-04)
 
@@ -42,7 +110,7 @@ Why: Cameron, 2026-12-04, the unified design (plugin shell spec, section 5): "Go
 - Settings' rows keep their rounded shape and start on the same line.
 - `--sol-start` in skin.css is that line.
 
-Why: Cameron, 2026-12-04: "The first indent is too far in. Do you see where All in contacts starts?
+Why: 2026-12-04: "The first indent is too far in. Do you see where All in contacts starts?
 That is where every section and top level menu item start."
 
 ## 1.11.0 (2026-12-03)
@@ -68,7 +136,7 @@ That is where every section and top level menu item start."
 - Phones: a short rule stands before Settings at the end of the bottom bar, and the scrolling icons fade
   out as they reach it.
 
-Why: Cameron, 2026-12-03, with the CRM's "Automations" as the model: "This is the pattern for menu
+Why: 2026-12-03, with the CRM's "Automations" as the model: "This is the pattern for menu
 items that contain nested items. Parent item has always visible carrot."
 
 ## 1.10.0 (2026-12-03)
@@ -90,7 +158,7 @@ items that contain nested items. Parent item has always visible carrot."
 - Four values in skin.css turn it: `--sol-section-gap`, `--sol-section-chevron-rest` (a folded
   section's chevron at rest), `--sol-section-indent`, `--sol-section-font-size`.
 
-Why: Cameron, 2026-12-03, with the CRM's side panel as the model: "This should become the standard
+Why: 2026-12-03, with the CRM's side panel as the model: "This should become the standard
 panel section style. All section headers should have an equal gap/pad/margin that is no different
 to a regular menu item." And: "the same font size from the ref image but [...] the same font as the
 menu items."

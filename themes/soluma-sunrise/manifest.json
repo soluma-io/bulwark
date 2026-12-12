@@ -1,8 +1,9 @@
 {
   "id": "soluma-sunrise",
   "name": "Soluma Sunrise",
-  "version": "1.12.1",
+  "version": "1.12.7",
   "author": "Soluma",
+  "license": "AGPL-3.0-only",
   "description": "Soluma's webmail theme: warm Paper & Graphite grounds, Geist type, ink actions, an always-dark navigation rail, and the Sunrise gradient kept for small marks (what is current, what is unread, Compose).",
   "type": "theme",
   "apiVersion": 2,

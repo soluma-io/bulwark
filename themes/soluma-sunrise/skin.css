@@ -1,4 +1,4 @@
-/* Soluma Sunrise 1.12.1 — skin.css
+/* Soluma Sunrise 1.12.7 — skin.css
    Component rules the tokens cannot express. Colours come from theme.css (--sol-*) and the
    manifest (--color-*, --soluma-*), so nothing here is written twice for dark.
 
@@ -29,8 +29,12 @@ body[data-theme-skin="soluma-sunrise"] {
     color: var(--soluma-graphite);
   }
 
+  /* Balance only where a heading wraps anyway. The longhand: `text-wrap` is a shorthand that
+     also sets text-wrap-mode to wrap, and as an unlayered rule it beat Tailwind's `truncate`
+     (white-space: nowrap), so a title meant to stay on one line with an ellipsis (the phone bar
+     over a plugin page) wrapped onto two (1.12.3). */
   :is(h1, h2, h3, h4) {
-    text-wrap: balance;
+    text-wrap-style: balance;
   }
 
   /* Larger type sits a little tighter, as in the brand's scale. */
@@ -197,8 +201,23 @@ body[data-theme-skin="soluma-sunrise"] {
       background-color: var(--color-border);
       pointer-events: none;
     }
+    /* The row ends past its last button, and scrolls a button 10 px clear of the fade: the fade never lies over a button
+       that is brought into view (the current one, bulwarkmail/webmail PR #2057).
+       The row rests only where a button starts at its start edge (1.12.4). Bulwark sizes the buttons of a row that
+       scrolls so that, scrolled to the start, it shows whole buttons and half the next one at its end (its "more" peek,
+       tabBarItemWidth). Bringing the current button into view ("nearest") moved the row by whatever put that button at
+       the end, which left a button, and its badge, cut at the start edge. Snapped to button starts the row shows whole
+       buttons from its start edge and Bulwark's half peek at the end, wherever it is scrolled to; the room after the last
+       button is half a button (at least 10 px), so the row's far end is a button start too, the last button whole and
+       clear of the fade. Without --tab-item-width the buttons fit and the row does not scroll: 10 px. */
     & > [data-mobile-navigation-scroll] {
       mask-image: linear-gradient(to right, #000 calc(100% - 10px), transparent);
+      padding-inline-end: max(10px, calc(var(--tab-item-width, 0px) / 2));
+      scroll-padding-inline-end: 10px;
+      scroll-snap-type: x mandatory;
+    }
+    & > [data-mobile-navigation-scroll] > :is(a, button) {
+      scroll-snap-align: start;
     }
     & > [data-mobile-navigation-scroll]:dir(rtl) {
       mask-image: linear-gradient(to left, #000 calc(100% - 10px), transparent);
@@ -261,8 +280,13 @@ body[data-theme-skin="soluma-sunrise"] {
   }
 
   /* Unread counters on the navigation are a brand mark, not alarm red: the middle step with a
-     Graphite numeral (5.8 : 1), in Mono like every count. */
-  [data-tour^="nav-"] :is(.bg-red-500, .bg-red-600, .bg-destructive) {
+     Graphite numeral (5.8 : 1), in Mono like every count. Every app's count and dot on the rail
+     and the phone's tab bar is Mail's (1.12.7): a built-in app ([data-tour="nav-…"]), a plugin's
+     page ([data-plugin-page-link], its api.ui.setPageBadge count) and an admin's sidebar app
+     (rail-app-count, rail-app-dot) carry Bulwark's same badge, in the same place. A sidebar app's
+     "!" or "?" says there is no count to give, and keeps Bulwark's colours. */
+  :is([data-tour^="nav-"], [data-plugin-page-link]) :is(.bg-red-500, .bg-red-600, .bg-destructive),
+  :is([data-testid="rail-app-count"], [data-testid="rail-app-dot"]) {
     background-color: var(--soluma-amber);
     background-image: var(--soluma-step-2);
     color: var(--soluma-graphite);
@@ -492,8 +516,8 @@ body[data-theme-skin="soluma-sunrise"] {
          arrow button, moved after the name, folds it.
 
        Depth. Files nests its lists, so a level is known. Mail's folder rows are flat
-       siblings: a row's depth is read from data-depth where Bulwark sets it (Soluma's
-       image does) and otherwise from the inline indent Bulwark computes (8 px + 12 per
+       siblings: a row's depth is read from data-depth where Bulwark sets it
+       (bulwarkmail/webmail PR #2050) and otherwise from the inline indent Bulwark computes (8 px + 12 per
        level), for five levels. A row's own line and elbow are exact; in Mail, where an
        upper level's line passes deeper rows, it is drawn as a plain line beside them.
 
@@ -813,7 +837,7 @@ body[data-theme-skin="soluma-sunrise"] {
      (the side panel kit's .sp-head-mark: 20 px, 6 px before the title). A theme may carry no image
      and add no element, so the mark is a ::before box filled with the Sunrise and cut to the icon's
      outline. Which icon: the rail entry that is current. The outlines are made by
-     scripts/sunrise-panel-marks.py from the same Tabler icons; the box is 20 px at any text size.
+     scripts/sunrise-panel-marks.py from the same Tabler icons (Tabler Icons, MIT, Copyright (c) 2020-2026 Paweł Kuna); the box is 20 px at any text size.
      Mail and Settings have no title in their panel header (Mail's holds the account), so they get none.
      Tasks has no rail entry unless the user adds one, so its panel is also known by its filter list. */
   /* panel-marks:begin (made by scripts/sunrise-panel-marks.py; do not edit by hand) */
@@ -1421,7 +1445,8 @@ body[data-theme-skin="soluma-sunrise"] {
     translate: 0 1px;
   }
   /* Disabled is grey, not faded ink. */
-  button.bg-primary:is(:disabled, [aria-disabled="true"]) {
+  /* Not a switch: its track is bg-primary when on, and a disabled one is drawn under Switch. */
+  button.bg-primary:not([role="switch"]):is(:disabled, [aria-disabled="true"]) {
     background-color: var(--sol-disabled);
     color: var(--sol-text-disabled);
     opacity: 1;
@@ -1521,7 +1546,13 @@ body[data-theme-skin="soluma-sunrise"] {
 
   /* ════════ Switch ════════
      Off: a field with a control edge and a quiet thumb. On: ink track, Ivory / Graphite thumb.
-     The edge is an inset shadow, so the thumb's travel is unchanged. */
+     The edge is an inset shadow, so the thumb's travel is unchanged.
+     Disabled (a plugin locked as Required) or locked (a setting the organisation set: Bulwark
+     makes its row's controls inert, not disabled): the same shape in dimmer colours, every edge
+     still 3 : 1. Bulwark fades a disabled switch to half (opacity-50) and a locked one to 60 %,
+     which took the edge and the thumb below 3 : 1 (1.12.4: a locked Required plugin's on switch
+     was 1.1 : 1); the colours below do the dimming instead.
+     every state is measured in light and dark (3 : 1). */
 
   [role="switch"] {
     transition-property: background-color, box-shadow;
@@ -1529,9 +1560,9 @@ body[data-theme-skin="soluma-sunrise"] {
   }
   [role="switch"][aria-checked="false"] {
     background-color: var(--sol-field);
-    box-shadow: inset 0 0 0 1px var(--sol-border-control);
+    box-shadow: inset 0 0 0 1px var(--sol-switch-edge);
   }
-  [role="switch"][aria-checked="false"]:hover {
+  [role="switch"][aria-checked="false"]:hover:not(:disabled, [aria-disabled="true"]) {
     box-shadow: inset 0 0 0 1px var(--sol-border-control-hover);
   }
   [role="switch"][aria-checked="false"] > span {
@@ -1541,12 +1572,33 @@ body[data-theme-skin="soluma-sunrise"] {
   [role="switch"][aria-checked="true"] {
     background-color: var(--color-primary);
   }
-  [role="switch"][aria-checked="true"]:hover {
+  [role="switch"][aria-checked="true"]:hover:not(:disabled, [aria-disabled="true"]) {
     background-color: var(--sol-primary-hover);
   }
   [role="switch"][aria-checked="true"] > span {
     background-color: var(--color-primary-foreground);
     box-shadow: none;
+  }
+
+  [role="switch"]:is(:disabled, [aria-disabled="true"], [inert] *) {
+    opacity: 1;
+    cursor: not-allowed;
+  }
+  /* A locked setting's controls (SettingItem: `opacity-60` and `inert`), when they are a switch. */
+  [inert].opacity-60:has(> [role="switch"]) {
+    opacity: 1;
+  }
+  [role="switch"][aria-checked="false"]:is(:disabled, [aria-disabled="true"], [inert] *) {
+    background-color: var(--sol-field-disabled);
+  }
+  [role="switch"][aria-checked="false"]:is(:disabled, [aria-disabled="true"], [inert] *) > span {
+    background-color: var(--sol-switch-disabled);
+  }
+  [role="switch"][aria-checked="true"]:is(:disabled, [aria-disabled="true"], [inert] *) {
+    background-color: var(--sol-switch-disabled);
+  }
+  [role="switch"][aria-checked="true"]:is(:disabled, [aria-disabled="true"], [inert] *) > span {
+    background-color: var(--sol-field);
   }
 
   /* ════════ What floats: menus, listboxes, dialogs, toasts, tooltips ════════
