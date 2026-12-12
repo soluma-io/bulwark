@@ -1,4 +1,4 @@
-/* Soluma Sunrise 1.12.1 — theme.css
+/* Soluma Sunrise 1.12.7 — theme.css
    Bulwark compiles manifest.json first (the --color-* tokens, the --soluma-* brand tokens, radii,
    typography, print, density) and appends this file after it. This file holds what the manifest
    cannot say: the semantic layer the skin reads (--sol-*), the rest of Tailwind's scale, keyframes
@@ -50,6 +50,11 @@
 
   --sol-border-control: var(--ext-neutral-66);
   --sol-border-control-hover: var(--soluma-stone);
+  /* A switch's edge, and what a disabled one is drawn in: the track of one that is on, the knob of
+     one that is off. Each clears 3 : 1 on every surface a switch sits on (page, card, dialog, and
+     the Ivory of the Settings sidebar, where Neutral 66 is 2.7 : 1). */
+  --sol-switch-edge: var(--ext-neutral-56);
+  --sol-switch-disabled: var(--ext-neutral-56);
   --sol-border-strong: var(--soluma-graphite);
   /* What floats carries a hairline as well as a shadow. */
   --sol-border-float: var(--soluma-sand);
@@ -148,6 +153,9 @@
 
   --sol-border-control: var(--ext-neutral-56);
   --sol-border-control-hover: var(--soluma-mist);
+  /* Neutral 56 is 2.6 : 1 on a dialog; the switch's edge takes the lighter step. */
+  --sol-switch-edge: var(--ext-neutral-66);
+  --sol-switch-disabled: var(--ext-neutral-66);
   --sol-border-strong: var(--soluma-ivory);
   --sol-border-float: color-mix(in srgb, var(--soluma-ivory) 14%, transparent);
 

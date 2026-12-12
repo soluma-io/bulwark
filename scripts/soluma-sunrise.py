@@ -4,8 +4,13 @@
     python3 scripts/soluma-sunrise.py            # check, then write dist/soluma-sunrise.zip
     python3 scripts/soluma-sunrise.py --check    # check only
 
-The mark and the app icon come from the Soluma design kit (soluma-io/design-kit), read from a
-sibling checkout: ../design-kit/dist/soluma/. Point elsewhere with --brand DIR.
+The images (preview.svg, banner.png, icon.png) are committed. A full run redraws them from Soluma's brand folder
+(the mark and the app icon), read from a sibling checkout at ../design-kit/dist/soluma/ or --brand DIR; without one
+it keeps the committed images, and writes an image only when its content changes. --check never writes them.
+
+The ZIP is byte-reproducible: two builds of the same files give the same sha256 (write_zip), which
+themes/soluma-sunrise/release.json records as zip.sha256 and CI checks (scripts/test_soluma_sunrise.py and
+.github/workflows/soluma-sunrise.yml).
 
 The checks mirror what Bulwark 1.21 does to a theme at install time (lib/extension-package.ts,
 lib/theme-compiler.ts, lib/theme-loader.ts), so a clean run here means nothing is stripped there:
@@ -22,7 +27,7 @@ It also writes:
 - preview.svg, the picture on the theme's card in Settings > Appearance (Bulwark reads the
   manifest's "preview" from the ZIP). It is drawn from the manifest's own tokens, light on the
   left and dark on the right, with the mark taken from the design kit's logo/soluma-mark-color.svg;
-- icon.png and banner.png, which only the extension directory reads (needs resvg);
+- icon.png (the brand folder's app icon) and banner.png (needs resvg), which only the extension directory reads;
 - build/compiled.css: the stylesheet Bulwark compiles from the manifest, with theme.css
   appended. For reading and for previews; not part of the ZIP.
 """
@@ -364,18 +369,42 @@ def write_preview(m: dict, height: int = 400) -> str:
     )
 
 
+def write_if_changed(path: Path, data: bytes) -> bool:
+    """Write only new content, so a rebuild leaves a committed file (and its mtime) alone."""
+    if path.exists() and path.read_bytes() == data:
+        return False
+    path.write_bytes(data)
+    notes.append(f"{path.name} redrawn")
+    return True
+
+
 def write_images(m: dict) -> None:
-    (SRC / "preview.svg").write_text(write_preview(m))
+    write_if_changed(SRC / "preview.svg", write_preview(m).encode())
+    icon = BRAND / "icon" / "favicon" / "icon-512.png"
+    if icon.exists():
+        write_if_changed(SRC / "icon.png", icon.read_bytes())
     resvg = shutil.which("resvg")
     if not resvg:
-        notes.append("resvg not found: icon.png and banner.png were not rebuilt")
+        notes.append("resvg not found: banner.png was not rebuilt")
         return
     banner_svg = BUILD / "banner.svg"
     banner_svg.write_text(write_preview(m, height=360))
-    subprocess.run([resvg, "--width", "1280", str(banner_svg), str(SRC / "banner.png")], check=True)
-    icon = BRAND / "icon" / "favicon" / "icon-512.png"
-    if icon.exists():
-        shutil.copyfile(icon, SRC / "icon.png")
+    subprocess.run([resvg, "--width", "1280", str(banner_svg), str(BUILD / "banner.png")], check=True)
+    write_if_changed(SRC / "banner.png", (BUILD / "banner.png").read_bytes())
+
+
+# ---------- ZIP ----------
+
+def write_zip(dest: Path, src: Path = SRC) -> None:
+    """The theme's ZIP, byte for byte the same for the same files on any machine and checkout: a fixed order (ZIP_FILES),
+    date, mode, host system and compression level; nothing read from the file system but the files' bytes."""
+    with zipfile.ZipFile(dest, "w") as z:
+        for name in ZIP_FILES:
+            info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+            info.create_system = 3  # unix, also when built on Windows
+            info.external_attr = 0o644 << 16
+            info.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(info, (src / name).read_bytes(), compresslevel=6)
 
 
 # ---------- run ----------
@@ -414,8 +443,11 @@ def main() -> int:
 
     BUILD.mkdir(exist_ok=True)
     (BUILD / "compiled.css").write_text(full_theme)
-    if not errors:
-        write_images(m)
+    if not errors and "--check" not in sys.argv:
+        if (BRAND / "logo" / "soluma-mark-color.svg").exists():
+            write_images(m)
+        else:
+            notes.append(f"no brand folder at {BRAND}: the committed preview.svg, banner.png and icon.png are kept")
     for key, limit in (("preview", 512), ("icon", 256), ("banner", 512)):
         path = SRC / m.get(key, "-")
         if key in m and not path.exists():
@@ -436,9 +468,7 @@ def main() -> int:
         return 0
 
     OUT_ZIP.parent.mkdir(exist_ok=True)
-    with zipfile.ZipFile(OUT_ZIP, "w", zipfile.ZIP_DEFLATED) as z:
-        for name in ZIP_FILES:
-            z.write(SRC / name, name)
+    write_zip(OUT_ZIP)
     size = OUT_ZIP.stat().st_size
     if size > MAX_THEME_ZIP:
         print(f"  FAIL  {OUT_ZIP.name} is {size:,} bytes; Bulwark's limit is {MAX_THEME_ZIP:,}")
