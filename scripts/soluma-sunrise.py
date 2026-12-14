@@ -25,17 +25,23 @@ lib/theme-compiler.ts, lib/theme-loader.ts), so a clean run here means nothing i
 It also writes:
 
 - preview.svg, the picture on the theme's card in Settings > Appearance (Bulwark reads the
-  manifest's "preview" from the ZIP). It is drawn from the manifest's own tokens, light on the
-  left and dark on the right, with the mark taken from the design kit's logo/soluma-mark-color.svg;
-- icon.png (the brand folder's app icon) and banner.png (needs resvg), which only the extension directory reads;
+  manifest's "preview" from the ZIP), and banner.png, the extension directory's 16:9 banner: one
+  drawing (draw()) of the webmail as Sunrise draws it, from the manifest's own tokens, light on the
+  left and dark on the right of a soft-edged diagonal, with the mark taken from the design kit's logo/soluma-mark-color.svg.
+  The preview shows a 1120x700 window at 640x400, the banner the same window 630 tall at 1280x720,
+  edge to edge. banner.png is build/banner.svg rendered by resvg (0.45.1 drew 1.12.8's), which only
+  the extension directory reads;
+- icon.png (the brand folder's app icon), which only the extension directory reads;
 - build/compiled.css: the stylesheet Bulwark compiles from the manifest, with theme.css
   appended. For reading and for previews; not part of the ZIP.
 """
 from __future__ import annotations
 
 import json
+import math
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import zipfile
@@ -61,6 +67,7 @@ DISALLOWED = [
 MAX_THEME_ZIP = 2 * 1024 * 1024
 MAX_SKIN_BYTES = 256 * 1024
 THEME_CACHE_MAX = 200_000
+BANNER_SIZE = (1280, 720)  # the extension directory's listing banner, 16:9
 ZIP_FILES = ["manifest.json", "theme.css", "skin.css", "preview.svg"]
 def _brand() -> Path:
     """The design kit's built Soluma folder: --brand DIR, else a sibling design-kit checkout."""
@@ -279,95 +286,209 @@ def mark_paths() -> str:
     return defs, paths
 
 
-def mock(t: dict[str, str], rail: str, lit: str, read: str, sunken: str) -> str:
-    """One variant of the app, 640 wide, drawn from the theme's tokens."""
-    bg, fg, muted, border = t["background"], t["foreground"], t["muted-foreground"], t["border"]
-    out = [f'<rect width="640" height="400" fill="{bg}"/>']
-    # Folder pane
-    out.append(f'<rect x="40" width="152" height="400" fill="{t["secondary"]}"/>')
-    out.append(f'<rect x="191.5" width="1" height="400" fill="{border}"/>')
-    out.append(f'<circle cx="62" cy="24" r="9" fill="{muted}" opacity=".45"/><rect x="78" y="19" width="64" height="5" rx="2.5" fill="{fg}"/><rect x="78" y="28" width="86" height="3" rx="1.5" fill="{muted}" opacity=".7"/>')
-    y = 58
-    for section in (5, 6):
-        out.append(f'<rect x="54" y="{y}" width="42" height="3" rx="1.5" fill="{muted}" opacity=".8"/>')
-        y += 14
-        for i in range(section):
-            selected = section == 6 and i == 0
-            if selected:
-                out.append(f'<rect x="40" y="{y - 6}" width="152" height="20" fill="{lit}"/><rect x="40" y="{y - 6}" width="3" height="20" fill="url(#rise)"/>')
-            hue = [t["chart-1"], t["chart-5"], t["chart-2"], t["chart-3"], t["chart-4"], muted][i % 6]
-            out.append(f'<rect x="54" y="{y}" width="8" height="8" rx="2.5" fill="{hue}" opacity=".85"/>')
-            out.append(f'<rect x="70" y="{y + 2}" width="{[58, 46, 66, 38, 52, 44][i]}" height="4" rx="2" fill="{fg}" opacity="{1 if selected else .78}"/>')
-            if i in (0, 4):
-                out.append(f'<rect x="170" y="{y + 2}" width="10" height="4" rx="2" fill="{fg if i == 0 else muted}" opacity=".8"/>')
-            y += 20
-        y += 12
+# The app as the theme draws it, at a window of WINDOW_W x h app pixels. Columns, colours and parts follow the live
+# Sunrise webmail (Mail, nothing open: soluma.20, 2026-12-12): the dark rail with its apps and Mail's count, the folder
+# pane (Folders, Shared, Tags), the message list with its unread dots and Compose, the empty reading pane and its dawn
+# glow. An abstract mock: bars, dots and line glyphs, no words. Light on the left, dark on the right of a soft-edged diagonal.
+WINDOW_W = 1120
+PREVIEW_H, BANNER_H = 700, 630  # 640x400 (16:10) and 1280x720 (16:9): the same window, shorter for the banner
+RAIL, PANE, LIST = 56, 312, 696  # where the folder pane, the message list and the reading pane start
+BLEND = 40  # app pixels over which the diagonal's edge fades: tight, so it reads as a soft edge, never a grey wash
+TAGS = ["#EF4444", "#F97316", "#EAB308", "#22C55E", "#3B82F6", "#A855F7", "#EC4899"]  # Bulwark's tag colours
+
+# Line glyphs on a 20 px box, drawn here (not an icon set's paths).
+GLYPHS = {
+    "mail": '<rect x="2" y="4" width="16" height="12" rx="2"/><path d="M2.5 5.5 10 11l7.5-5.5"/>',
+    "calendar": '<rect x="2.5" y="3.5" width="15" height="14" rx="2"/><path d="M2.5 8h15M7 2v3M13 2v3"/>',
+    "people": '<circle cx="8" cy="7" r="3"/><path d="M2.5 17c0-3 2.5-5 5.5-5s5.5 2 5.5 5M13.5 4.2a3 3 0 0 1 0 5.6M15.5 12.4c1.3.7 2 2.3 2 4.6"/>',
+    "folder": '<path d="M2.5 6V15a1.5 1.5 0 0 0 1.5 1.5h12A1.5 1.5 0 0 0 17.5 15V7.5A1.5 1.5 0 0 0 16 6H9.5L8 4H4A1.5 1.5 0 0 0 2.5 5.5Z"/>',
+    "pen": '<path d="M12.5 4.5l3 3L7 16H4v-3ZM3 18.5h14"/>',
+    "search": '<circle cx="9" cy="9" r="5.5"/><path d="M13 13l4.5 4.5"/>',
+    "chat": '<path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h11A1.5 1.5 0 0 1 17 4.5v8a1.5 1.5 0 0 1-1.5 1.5H8l-4 3.5V14.5Z"/>',
+    "video": '<rect x="2" y="5" width="11" height="10" rx="2"/><path d="M13 9l5-3v8l-5-3"/>',
+    "link": '<rect x="2" y="6.5" width="9" height="7" rx="3.5"/><rect x="9" y="6.5" width="9" height="7" rx="3.5"/>',
+    "hash": '<path d="M4 7.5h12M4 12.5h12M8.5 3 7 17M13 3l-1.5 14"/>',
+    "bell": '<path d="M5 13.5V9a5 5 0 0 1 10 0v4.5l1.5 1.5h-13ZM8.5 17.5h3"/>',
+    "gear": '<circle cx="10" cy="10" r="2.5"/><circle cx="10" cy="10" r="6.5" stroke-dasharray="3 2.1"/>',
+    "keys": '<rect x="2" y="4.5" width="16" height="11" rx="2"/><path d="M5.5 8h1M9.5 8h1M13.5 8h1M6.5 12h7"/>',
+    "inbox": '<path d="M2.5 11.5 5 4h10l2.5 7.5V16H2.5ZM2.5 11.5h4l1 2h5l1-2h4"/>',
+    "file": '<path d="M5 2.5h6.5L15 6v11.5H5ZM11.5 2.5V6H15"/>',
+    "clock": '<rect x="2.5" y="3.5" width="15" height="14" rx="2"/><path d="M2.5 8h15M10 10.5V13h2"/>',
+    "send": '<path d="M17.5 2.5 2.5 9l6 2.5 2.5 6Z"/>',
+    "ban": '<circle cx="10" cy="10" r="7"/><path d="M5 5l10 10"/>',
+    "trash": '<path d="M3 5.5h14M8 5.5V3.5h4v2M5 5.5l1 11.5h8l1-11.5"/>',
+    "filter": '<path d="M3 4h14l-5.5 6.5V16l-3-1.5v-4Z"/>',
+    "chevrons": '<path d="M10 5 5 10l5 5M15 5l-5 5 5 5"/>',
+    "down": '<path d="M5.5 8 10 12.5 14.5 8"/>',
+}
+
+
+def glyph(name: str, x: float, y: float, colour: str, size: float = 20, width: float = 1.6) -> str:
+    s = size / 20
+    return (f'<g transform="translate({x} {y}) scale({s:g})" fill="none" stroke="{colour}" stroke-width="{width / s:g}"'
+            f' stroke-linecap="round" stroke-linejoin="round">{GLYPHS[name]}</g>')
+
+
+def bar(x: float, y: float, w: float, h: float, fill: str, opacity: float = 1) -> str:
+    op = "" if opacity == 1 else f' opacity="{opacity:g}"'
+    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{h / 2:g}" fill="{fill}"{op}/>'
+
+
+def mock(t: dict[str, str], v: str, h: int, rail: str, lit: str, read: str) -> str:
+    """One variant (v: light or dark) of the app, WINDOW_W x h, drawn from the theme's tokens."""
+    W = WINDOW_W
+    bg, fg, muted, border, card = t["background"], t["foreground"], t["muted-foreground"], t["border"], t["card"]
+    out = [f'<rect width="{W}" height="{h}" fill="{bg}"/>']
+
+    # Reading pane: nothing open, the dawn glow at its foot (skin.css: 120% 60% at 50% 118%)
+    cx = (LIST + W) / 2
+    out.append(f'<g id="{v}-reading">')
+    out.append(f'<rect id="{v}-glow" x="{LIST}" width="{W - LIST}" height="{h}" fill="url(#dawn-{v})"/>')
+    cy = round(h * .34)
+    if v == "light":
+        out.append(f'<circle cx="{cx}" cy="{cy + 3}" r="41" fill="#202125" opacity=".06"/>')
+    out.append(f'<circle cx="{cx}" cy="{cy}" r="40" fill="{card}"/>')
+    out.append(glyph("mail", cx - 16, cy - 16, muted, size=32, width=2))
+    out.append(bar(cx - 108, cy + 66, 216, 14, fg))
+    out.append(bar(cx - 128, cy + 96, 256, 7, muted, .9) + bar(cx - 24, cy + 112, 48, 7, muted, .9))
+    out.append('</g>')
+
     # Message list
-    out.append(f'<rect x="399.5" width="1" height="400" fill="{border}"/>')
-    out.append(f'<rect x="204" y="12" width="184" height="24" rx="8" fill="{t["card"]}" stroke="{t["input"]}"/><rect x="216" y="22" width="60" height="4" rx="2" fill="{muted}" opacity=".6"/>')
-    out.append(f'<rect x="192" y="47.5" width="208" height="1" fill="{border}"/>')
-    avatars = [t["chart-3"], t["chart-5"], t["chart-2"], t["chart-4"], t["chart-1"], muted]
-    for i in range(6):
-        y = 48 + i * 58
-        unread, current = i < 4 and i != 2, i == 2
-        if current:
-            out.append(f'<rect x="192" y="{y}" width="208" height="58" fill="{t["selection"]}"/><rect x="192" y="{y}" width="3" height="58" fill="url(#rise)"/>')
-        elif not unread:
-            out.append(f'<rect x="192" y="{y}" width="208" height="58" fill="{read}"/>')
-        if unread:
-            out.append(f'<circle cx="200" cy="{y + 29}" r="2.5" fill="{t["unread"]}"/>')
-        out.append(f'<circle cx="222" cy="{y + 29}" r="13" fill="{avatars[i]}" opacity=".9"/>')
-        weight = 1 if unread else .62
-        out.append(f'<rect x="246" y="{y + 15}" width="{[70, 96, 58, 84, 64, 76][i]}" height="5" rx="2.5" fill="{fg}" opacity="{weight}"/>')
-        out.append(f'<rect x="366" y="{y + 15}" width="22" height="4" rx="2" fill="{fg if unread else muted}" opacity="{.9 if unread else .7}"/>')
-        out.append(f'<rect x="246" y="{y + 27}" width="{[132, 118, 126, 140, 110, 124][i]}" height="4" rx="2" fill="{fg}" opacity="{.9 if unread else .5}"/>')
-        out.append(f'<rect x="246" y="{y + 38}" width="{[140, 104, 134, 122, 138, 96][i]}" height="3" rx="1.5" fill="{muted}" opacity=".75"/>')
-        out.append(f'<rect x="192" y="{y + 57.5}" width="208" height="1" fill="{border}"/>')
-    out.append('<rect x="304" y="350" width="84" height="34" rx="17" fill="url(#step2)"/><rect x="330" y="364" width="42" height="5" rx="2.5" fill="#202125"/><rect x="316" y="362" width="9" height="9" rx="2.5" fill="none" stroke="#202125" stroke-width="1.6"/>')
-    # Reading pane
-    out.append('<rect x="400" y="200" width="240" height="200" fill="url(#dawn)"/>')
-    out.append(f'<rect x="416" y="22" width="150" height="8" rx="4" fill="{fg}"/><rect x="416" y="38" width="104" height="8" rx="4" fill="{fg}"/>')
-    out.append(f'<rect x="400" y="63.5" width="240" height="1" fill="{border}"/>')
-    out.append(f'<circle cx="430" cy="88" r="12" fill="{avatars[2]}" opacity=".9"/><rect x="450" y="80" width="64" height="5" rx="2.5" fill="{fg}"/><rect x="450" y="91" width="40" height="3" rx="1.5" fill="{muted}" opacity=".75"/>')
-    out.append(f'<rect x="400" y="111.5" width="240" height="1" fill="{border}"/>')
-    for i, w in enumerate([196, 204, 172, 0, 200, 188, 120]):
-        if w:
-            out.append(f'<rect x="416" y="{130 + i * 14}" width="{w}" height="4" rx="2" fill="{fg}" opacity=".82"/>')
-    out.append(f'<rect x="416" y="240" width="74" height="24" rx="8" fill="{t["primary"]}"/><rect x="430" y="250" width="46" height="4" rx="2" fill="{t["primary-foreground"]}"/>')
-    # Rail: dark in both variants
-    out.append(f'<rect width="40" height="400" fill="{rail}"/>')
-    out.append('<svg x="10" y="13" width="20" height="15.04" viewBox="0 0 500 376">' + MARK[1] + '</svg>')
-    for i in range(4):
-        y = 48 + i * 32
-        if i == 0:
-            out.append(f'<rect x="6" y="{y}" width="28" height="28" rx="8" fill="#F6F0E6" opacity=".13"/><rect x="6" y="{y + 7}" width="3" height="14" rx="1.5" fill="url(#rise)"/>')
-        out.append(f'<rect x="14" y="{y + 8}" width="12" height="12" rx="3.5" fill="none" stroke="{"#F6F0E6" if i == 0 else "#A8A39A"}" stroke-width="1.6"/>')
-    out.append('<circle cx="20" cy="374" r="10" fill="#A8A39A" opacity=".5"/>')
+    out.append(f'<g id="{v}-list">')
+    out.append(f'<rect x="{PANE + 16}" y="16" width="16" height="16" rx="3.5" fill="none" stroke="{muted}" stroke-width="1.5"/>')
+    out.append(f'<rect x="{PANE + 40.5}" y="8.5" width="303" height="31" rx="8" fill="{card}" stroke="{t["input"]}"/>')
+    out.append(glyph("search", PANE + 50, 16, fg, size=16) + bar(PANE + 72, 21, 80, 6, muted, .8))
+    out.append(f'<rect x="{PANE + 288.5}" y="16.5" width="18" height="15" rx="3" fill="none" stroke="{border}"/>')
+    out.append(glyph("filter", PANE + 318, 16, fg, size=16))
+    out.append("".join(f'<circle cx="{PANE + 359}" cy="{18 + i * 6}" r="1.5" fill="{fg}"/>' for i in range(3)))
+    out.append(f'<rect x="{PANE}" y="47.5" width="{LIST - PANE}" height="1" fill="{border}"/>')
+    avatars = [t["chart-1"], t["chart-5"], t["chart-3"], t["chart-2"], t["chart-4"], t["chart-5"], t["chart-1"], t["chart-3"]]
+    senders, subjects = [112, 92, 128, 84, 104, 120, 96, 110], [262, 228, 250, 274, 236, 258, 244, 230]
+    y, i = 48, 0
+    while y < h:
+        unread = i in (0, 2, 3, 5)
+        if not unread:
+            out.append(f'<rect x="{PANE}" y="{y}" width="{LIST - PANE}" height="88" fill="{read}"/>')
+        else:
+            out.append(f'<circle cx="{PANE + 6}" cy="{y + 26}" r="3" fill="{t["unread"]}"/>')
+        out.append(f'<circle cx="{PANE + 27}" cy="{y + 26}" r="14" fill="{avatars[i % 8]}"/>')
+        out.append(bar(PANE + 52, y + 13, senders[i % 8], 8, fg, 1 if unread else .78))
+        out.append(bar(LIST - 13 - 34, y + 14, 34, 6, fg if unread else muted, .85))
+        out.append(bar(PANE + 52, y + 32, subjects[i % 8], 7, fg, .95 if unread else .7))
+        out.append(bar(PANE + 52, y + 49, 300 - 14 * (i % 3), 6, muted, .85) + bar(PANE + 52, y + 64, 212 + 22 * (i % 4), 6, muted, .85))
+        out.append(f'<rect x="{PANE}" y="{y + 87.5}" width="{LIST - PANE}" height="1" fill="{border}"/>')
+        y, i = y + 88, i + 1
+    out.append('</g>')
+    out.append(f'<g id="{v}-compose"><rect x="{LIST - 140}" y="{h - 64}" width="124" height="48" rx="24" fill="url(#step2)"/>'
+               + glyph("pen", LIST - 122, h - 50, "#202125", size=20, width=1.8) + bar(LIST - 94, h - 43, 58, 7, "#202125") + '</g>')
+    out.append(f'<rect x="{LIST - .5}" width="1" height="{h}" fill="{border}"/>')
+
+    # Folder pane: Folders, Shared, Tags
+    out.append(f'<rect x="{RAIL}" width="{PANE - RAIL}" height="{h}" fill="{t["secondary"]}"/>')
+    out.append(f'<rect x="{PANE - .5}" width="1" height="{h}" fill="{t["sidebar-border"]}"/>')
+    out.append(glyph("chevrons", RAIL + 12, 16, muted, size=16))
+    out.append(f'<circle cx="{RAIL + 56}" cy="24" r="12" fill="{t["chart-5"]}"/>')
+    out.append(bar(RAIL + 76, 15, 124, 8, fg) + bar(RAIL + 76, 29, 92, 5, muted, .9))
+    out.append(glyph("down", RAIL + 224, 16, muted, size=16))
+    out.append(f'<rect x="{RAIL}" y="47.5" width="{PANE - RAIL}" height="1" fill="{t["sidebar-border"]}"/>')
+    y = 56
+
+    def section(name: str, rows: list) -> None:
+        nonlocal y
+        out.append(f'<g id="{v}-{name}">')
+        out.append(bar(RAIL + 12, y + 9, [40, 38, 26][["folders", "shared", "tags"].index(name)], 5, muted))
+        y += 22
+        for icon, colour, w, count, on in rows:
+            if on:
+                out.append(f'<rect x="{RAIL}" y="{y}" width="{PANE - RAIL}" height="28" fill="{lit}"/>'
+                           f'<rect x="{RAIL}" y="{y}" width="3" height="28" fill="url(#rise)"/>')
+            if icon == "tag":
+                out.append(f'<path d="M{RAIL + 14} {y + 9.5}a1.5 1.5 0 0 1 1.5-1.5h6.5l5 6-5 6h-6.5a1.5 1.5 0 0 1-1.5-1.5Z"'
+                           f' transform="rotate(45 {RAIL + 20} {y + 14})" fill="{colour}"/>')
+            else:
+                out.append(glyph(icon, RAIL + 13, y + 6, colour, size=16))
+            out.append(bar(RAIL + 36, y + 11, w, 6, fg, 1 if on else .82))
+            if count:  # Inbox's "unread / all", Sent's one number
+                out.append(bar(PANE - 12 - count, y + 11, count, 6, muted, .9))
+                if on:
+                    out.append(bar(PANE - 12 - count - 26, y + 11, 18, 6, fg))
+            y += 28
+        y += 8
+        out.append('</g>')
+
+    blue = t["info"]
+    section("folders", [("inbox", t["chart-1"], 36, 16, True), ("file", blue, 34, 0, False), ("clock", blue, 52, 0, False),
+                        ("send", blue, 26, 8, False), ("ban", t["destructive"], 28, 0, False), ("trash", blue, 32, 0, False)])
+    section("shared", [("people", blue, 58, 0, False), ("folder", blue, 44, 0, False)])
+    section("tags", [("tag", c, w, 0, False) for c, w in zip(TAGS, [22, 40, 36, 34, 26, 40, 26])])
+
+    # Rail: dark in both variants, Mail's count on its icon
+    out.append(f'<g id="{v}-rail"><rect width="{RAIL}" height="{h}" fill="{rail}"/>')
+    out.append(f'<svg x="12" y="12" width="32" height="24.06" viewBox="0 0 500 376">{MARK[1]}</svg>')
+    apps = ["mail", "calendar", "people", "folder", "pen", "search", "chat", "video", "link", "hash"]
+    for i, name in enumerate(apps):
+        y = 78 + i * 44
+        if y > h - 240:  # the apps stop clear of the bell
+            break
+        out.append(glyph(name, 18, y, "#F6F0E6" if i == 0 else "#A8A39A", size=20, width=1.7))
+    out.append(f'<g id="{v}-rail-badge"><rect x="{RAIL - 25}" y="68" width="19" height="15" rx="7.5" fill="url(#step2)"/>'
+               + bar(RAIL - 20, 73.5, 9, 4, "#202125") + '</g>')
+    for name, y in (("bell", h - 196), ("gear", h - 148)):
+        out.append(glyph(name, 18, y, "#A8A39A", size=20, width=1.7))
+    out.append(f'<rect x="12" y="{h - 108.5}" width="32" height="1" fill="#F6F0E6" opacity=".14"/>')
+    out.append(glyph("keys", 18, h - 90, "#A8A39A", size=20, width=1.7))
+    out.append(f'<circle cx="28" cy="{h - 32}" r="16" fill="#3B6FE0"/></g>')
     return "".join(out)
 
 
 MARK = ("", "")
 
 
-def write_preview(m: dict, height: int = 400) -> str:
+def draw(m: dict, h: int, width: int) -> str:
+    """The theme's picture: the app at WINDOW_W x h, light and dark, shown `width` px wide."""
     global MARK
     MARK = mark_paths()
     light, dark = m["tokens"]["light"], m["tokens"]["dark"]
+    # Light meets dark on a diagonal through the message list with a soft edge: a mask on the dark app, eased (smoothstep)
+    # over BLEND app pixels across the diagonal (top at 58 % of the width, leaning 1 in 5), its middle on the line.
+    # White with a rising opacity, so the mask is the same in any renderer's colour space.
+    cx, cy, lean = WINDOW_W * .58 - h * .1, h / 2, math.atan(.2)
+    dx, dy = BLEND / 2 * math.cos(lean), BLEND / 2 * math.sin(lean)
+    ease = "".join(f'<stop offset="{i / 8:g}" stop-color="#FFFFFF" stop-opacity="{(i / 8) ** 2 * (3 - i / 4):.3g}"/>'
+                   for i in range(9))
+    fade = (f'<linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="{cx - dx:.1f}" y1="{cy - dy:.1f}"'
+            f' x2="{cx + dx:.1f}" y2="{cy + dy:.1f}">{ease}</linearGradient>')
+    glow = ('<radialGradient id="dawn-{v}" cx=".5" cy="1.18" r=".6" gradientTransform="translate(.5 1.18) scale(2 1) translate(-.5 -1.18)">'
+            '<stop offset="0" stop-color="{a}" stop-opacity="{ao}"/><stop offset=".34" stop-color="{b}" stop-opacity="{bo}"/>'
+            '<stop offset=".58" stop-color="#F03D6E" stop-opacity="{co}"/><stop offset=".78" stop-color="#F03D6E" stop-opacity="0"/></radialGradient>')
     defs = (
         MARK[0]
         + '<linearGradient id="rise" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#F03D6E"/><stop offset=".36" stop-color="#FF6A45"/><stop offset=".7" stop-color="#FFA640"/><stop offset="1" stop-color="#FFD873"/></linearGradient>'
         + '<linearGradient id="step2" x1="0" x2="1"><stop offset="0" stop-color="#FF6A45"/><stop offset="1" stop-color="#FFA640"/></linearGradient>'
-        + '<radialGradient id="dawn" cx=".5" cy="1.15" r=".9"><stop offset="0" stop-color="#FFD873" stop-opacity=".34"/><stop offset=".4" stop-color="#FFA640" stop-opacity=".16"/><stop offset=".7" stop-color="#F03D6E" stop-opacity=".08"/><stop offset="1" stop-color="#F03D6E" stop-opacity="0"/></radialGradient>'
-        + '<clipPath id="night"><path d="M372,0H640V400H288Z"/></clipPath>'
+        + glow.format(v="light", a="#FFD873", ao=".3", b="#FFA640", bo=".14", co=".09")  # skin.css --sol-dawn-*, light
+        + glow.format(v="dark", a="#FFA640", ao=".12", b="#FF6A45", bo=".11", co=".13")  # and dark
+        + fade
+        + f'<mask id="night" maskUnits="userSpaceOnUse" x="0" y="0" width="{WINDOW_W}" height="{h}">'
+        + f'<rect width="{WINDOW_W}" height="{h}" fill="url(#fade)"/></mask>'
     )
+    height = round(width * h / WINDOW_W)
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 {(400 - height) // 2} 640 {height}" width="640" height="{height}" role="img" aria-label="Soluma Sunrise, light and dark">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WINDOW_W} {h}" width="{width}" height="{height}" role="img" aria-label="Soluma Sunrise, light and dark">'
         f"<defs>{defs}</defs>"
-        + mock(light, rail="#202125", lit="#FFFFFF", read="#FBF7F0", sunken="#F6F0E6")
-        + '<g clip-path="url(#night)">' + mock(dark, rail="#131416", lit="#2A2B30", read="#1C1D21", sunken="#131416") + "</g>"
+        + mock(light, "light", h, rail="#202125", lit="#FFFFFF", read="#FBF7F0")
+        + '<g mask="url(#night)">' + mock(dark, "dark", h, rail="#131416", lit="#2A2B30", read="#1C1D21") + "</g>"
         + "</svg>\n"
     )
 
+
+def write_preview(m: dict) -> str:
+    """preview.svg: the theme card in Settings > Appearance, 640x400."""
+    return draw(m, PREVIEW_H, 640)
+
+
+def write_banner_svg(m: dict) -> str:
+    """banner.png's drawing: the extension directory's 16:9 banner, 1280x720, filled edge to edge."""
+    return draw(m, BANNER_H, 1280)
 
 def write_if_changed(path: Path, data: bytes) -> bool:
     """Write only new content, so a rebuild leaves a committed file (and its mtime) alone."""
@@ -383,12 +504,12 @@ def write_images(m: dict) -> None:
     icon = BRAND / "icon" / "favicon" / "icon-512.png"
     if icon.exists():
         write_if_changed(SRC / "icon.png", icon.read_bytes())
+    banner_svg = BUILD / "banner.svg"  # banner.png's drawing, also for reading where there is no resvg
+    banner_svg.write_text(write_banner_svg(m))
     resvg = shutil.which("resvg")
     if not resvg:
-        notes.append("resvg not found: banner.png was not rebuilt")
+        notes.append(f"resvg not found: banner.png was not rebuilt (its drawing is {banner_svg.relative_to(HERE)})")
         return
-    banner_svg = BUILD / "banner.svg"
-    banner_svg.write_text(write_preview(m, height=360))
     subprocess.run([resvg, "--width", "1280", str(banner_svg), str(BUILD / "banner.png")], check=True)
     write_if_changed(SRC / "banner.png", (BUILD / "banner.png").read_bytes())
 
@@ -454,6 +575,12 @@ def main() -> int:
             (errors if key == "preview" else notes).append(f'manifest "{key}" names {m[key]}, which is not in the folder')
         elif key in m and path.stat().st_size > limit * 1024:
             errors.append(f"{m[key]} is over {limit} KB")
+        elif key == "banner" and key in m:
+            head = path.read_bytes()[:24]
+            png = len(head) == 24 and head[:8] == b"\x89PNG\r\n\x1a\n" and head[12:16] == b"IHDR"
+            size = struct.unpack(">II", head[16:24]) if png else None
+            if size != BANNER_SIZE:
+                errors.append(f"{m[key]} is {'x'.join(map(str, size)) if size else 'not a PNG'}; the banner is {BANNER_SIZE[0]}x{BANNER_SIZE[1]} (16:9)")
 
     for line in notes:
         print(f"  note  {line}")
